@@ -15,6 +15,18 @@ contextBridge.exposeInMainWorld("andromon", {
   // guard(true, serial) does that and keeps closing adb started by other programs while a phone is
   // connected; guard(false) stops it. Both resolve to { closed: [names], browsers: [names], ... }.
   adb: { release: (serial) => call("adb:release", String(serial || "")), guard: (on, serial) => call("adb:guard", !!on, String(serial || "")) },
+  // Settings › AI access: the MCP server (mcp.js). The page answers its requests: onRequest(cb) gets
+  // {id, kind: "list" | "call", name, args, client}; reply(id, ok, value) sends the answer back.
+  mcp: {
+    status: () => call("mcp:status"),
+    setEnabled: (on) => call("mcp:setEnabled", !!on),
+    newToken: () => call("mcp:newToken"),
+    setPort: (port) => call("mcp:setPort", Number(port)),
+    focus: () => call("mcp:focus"),
+    reply: (id, ok, value) => call("mcp:reply", Number(id), !!ok, value),
+    onRequest: (cb) => { ipcRenderer.on("mcp:request", (_e, req) => cb(req)); },
+    onStatus: (cb) => { ipcRenderer.on("mcp:status", (_e, st) => cb(st)); },
+  },
   // Screen mirror › Keep on top: the window stays above other windows.
   // onZoomKey(cb): ⌘/Ctrl + − 0, caught in the main process; cb gets 1, -1 or 0 (back to 100%).
   win: {

@@ -387,6 +387,7 @@ Settings opens on a list of categories in four groups, like the companion app's 
 | | ADB shell | Line wrapping, text size, command times, follow new output. |
 | | Downloads and sources | ReVanced tools, F-Droid catalogue and debloat list: what has been downloaded, from where and how large; update or remove each. Also opens Andromon's data folder. |
 | **System** | This computer | Desktop app. adb and the other tools Andromon uses, whether each is installed, and Install or Get it buttons. |
+| | AI access (MCP) | Desktop app. Lets AI apps (Claude Code, Claude Desktop, LM Studio, Open WebUI, Cursor) use the connected phone through an MCP server on this computer (`http://127.0.0.1:39737/mcp`, with a secret token; off at first). Choose whether they may only read, make changes asking you each time, or make changes without asking, and switch on each kind of personal data they may see: screen, notifications, messages, contacts, call log, calendar, files. Phone info and the app list are always available. Screen control (tap, swipe, type, keys) is asked once per app for 15 minutes. Copy-ready setup for Claude Code and other apps, and a list of everything AI apps did. |
 | | About and updates | Version, update check and download, Report a bug and Send feedback, source code and credits. |
 
 Settings are stored on this computer only.

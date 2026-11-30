@@ -30,6 +30,7 @@ const ICONS = {
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
 };
@@ -527,6 +528,10 @@ export function initSettings(ctx) {
       status: () => (downloading() ? ["Downloading", ""] : null) },
     { group: "System", id: "computer", title: "This computer", sub: "adb and the other tools Andromon uses", icon: () => svg(ICONS.monitor), build: computerPage, when: () => !!api.system,
       status: () => { const n = data.sys?.items.filter(NEEDED).length; return n ? [`${n} missing`, "warn"] : null; } },
+    // AI access: the MCP server's tools and permissions (src/mcp.js, ../mcp.js). Desktop app only.
+    { group: "System", id: "ai", title: "AI access (MCP)", sub: "Let Claude, LM Studio or another AI app use the phone", icon: () => svg(ICONS.bot),
+      build: () => ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() }), when: () => !!ctx.mcp && !!api.mcp,
+      status: () => (ctx.mcp?.status()?.running ? ["On", "good"] : null) },
     { group: "System", id: "about", title: "About and updates", sub: "Version, updates, feedback and credits", icon: () => svg(ICONS.info), build: aboutPage,
       status: () => (data.upd?.last?.available ? ["Update available", "good"] : null) },
   ];
@@ -618,6 +623,7 @@ export function initSettings(ctx) {
 
   function render() {
     const p = page && pageOf(page);
+    if (p?.id !== "ai") ctx.mcp?.hidden(); // AI access draws itself again when its server changes, only while open
     if (!p) page = null;
     searchBar.hidden = !!p;
     if (!panel.hidden) heading(p);

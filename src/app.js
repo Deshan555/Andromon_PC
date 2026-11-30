@@ -46,6 +46,7 @@ import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer a
 import { tipFor } from "./iconbtn.js";
 import { initSearch } from "./search.js";
 import { confirmDialog } from "./confirm.js";
+import { initMcp } from "./mcp.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
 import pkg from "../package.json";
@@ -5151,7 +5152,14 @@ async function feedbackDetails() {
 const feedback = initFeedback({ el, toast, details: feedbackDetails });
 $("feedbackBtn").addEventListener("click", () => feedback.open());
 
+// ---------- Settings › AI access: the tools the MCP server offers to AI apps (see ./mcp.js and ../mcp.js) ----------
+const mcpUi = globalThis.andromon?.mcp ? initMcp({
+  el, sh, shBytes, shQuote, cc, toast, fmtSize, withSync, LinuxFileType, getAdb: () => adb, nameFor,
+  appLabel: (pkg) => appMeta.get(pkg)?.label || "", sensitive: SENSITIVE_PERMISSIONS,
+  notifsOn: () => notifs.on, notifications: () => [...notifs.items.values()],
+}) : null;
 settingsUi = initSettings({
+  mcp: mcpUi,
   privacyBlur, feedback,
   $, el, makeSwitch, fmtSize, fmtDate, busy, showError, toast, armedClick, companionVersion: COMPANION_VERSION, scrcpyVersion: SCRCPY_VERSION,
   mirror: mirrorPrefs, shot: shotPrefs, shell: shellPrefs,

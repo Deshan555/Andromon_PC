@@ -53,6 +53,7 @@
       "build-info.json",
       "requirements.js",
       "recovery.js",
+      "mcp.js",
       "renderer/**/*",
       "!renderer/*.map"
     ],

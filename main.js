@@ -20,6 +20,7 @@ const { setupAppSettings } = require("./appsettings.js");
 const { setupUpdater } = require("./updater.js");
 const { setupRequirements } = require("./requirements.js");
 const { setupRecovery } = require("./recovery.js");
+const { setupMcp } = require("./mcp.js");
 
 const RENDERER_DIR = path.join(__dirname, "renderer");
 const ORIGIN = "app://andromon";
@@ -307,6 +308,7 @@ function createWindow() {
     win.webContents.send("win:zoomKey", way === "in" ? 1 : -1);
   });
   win.webContents.on("did-finish-load", () => win.webContents.setZoomFactor(1)); // undo any zoom left from before
+  win.webContents.once("did-finish-load", () => mcp?.resume()); // Settings › AI access, if it was left on (the page answers its tools)
 
   win.loadURL(`${ORIGIN}/index.html`);
   mainWindow = win;
@@ -359,6 +361,7 @@ function setupWifi() {
   setupUpdater(handle, { readSettings, writeSettings, getWindow: () => mainWindow }); // update check (Settings › About)
   setupRequirements(handle, { findJava: revanced.findJava, adbCandidates, minJava: revanced.minJava, readSettings, writeSettings, getWindow: () => mainWindow }); // Settings › This computer
   setupRecovery(handle, { userData: app.getPath("userData"), getWindow: () => mainWindow }); // SD card recovery page (PhotoRec)
+  mcp = setupMcp(handle, { readSettings, writeSettings, getWindow: () => mainWindow, version: app.getVersion() }); // Settings › AI access (MCP server)
   const method = (m) => (["auto", "lan", "direct"].includes(m) ? m : readSettings().wifiMethod || "auto");
   handle("wifi:status", () => ({ ...wifi.status(), method: method() }));
   handle("wifi:setMethod", (_e, m) => { if (["auto", "lan", "direct"].includes(m)) writeSettings({ wifiMethod: m }); return method(); });
@@ -399,6 +402,7 @@ function setupWifi() {
 //  - connect: the phone opened a reverse-forwarded port; dial 127.0.0.1:port and hand it over ("connect").
 // Only loopback, only our own UI, at most MAX_LINKS connections at a time.
 let inspector = null; // App testing › API calls proxy (inspector.js)
+let mcp = null; // Settings › AI access: the MCP server (mcp.js)
 let revanced = null; // ReVanced page: the patcher process (revanced.js)
 let fdroid = null; // F-Droid page: catalogue and app downloads (fdroid.js)
 let devnetStopAll = () => {};
@@ -815,9 +819,10 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on("before-quit", () => { stopAdbGuard(); wifi?.stop(); devnetStopAll(); inspector?.stop().catch(() => {}); revanced?.stop(); fdroid?.stop(); });
+app.on("before-quit", () => { mcp?.stop(); stopAdbGuard(); wifi?.stop(); devnetStopAll(); inspector?.stop().catch(() => {}); revanced?.stop(); fdroid?.stop(); });
 
 app.on("window-all-closed", () => {
   wifi?.stop(); // never leave a network listener running without a window to ask for consent
+  mcp?.stop(); // nor the MCP server: its tools live in the window
   if (process.platform !== "darwin") app.quit();
 });
