@@ -13,6 +13,10 @@
 //   step stops the test and keeps a screenshot.
 //
 // Every string from the phone is untrusted: it is only ever inserted with textContent / el().
+// The page has two tabs, Tests and Results; actions are icon buttons with their name as tooltip.
+
+import { iconButtons, pageTabs, tipFor } from "./iconbtn.js";
+import { icon } from "./fileicons.js";
 
 const KEYS = {
   back: [4, "Back"], home: [3, "Home"], recents: [187, "Recents"], enter: [66, "Enter"], delete: [67, "Backspace"],
@@ -655,6 +659,7 @@ export function initAutotest(env) {
     } catch (e) { if (gen === ui.gen) showError(e); }
     if (gen !== ui.gen) return;
     ui.running = false; ui.runningId = null; ui.stop = false;
+    if (!openTest() && ui.lastRuns.length) tabs.set("results"); // a run from the list: show what happened
     render();
     const failed = ui.lastRuns.filter((r) => r.status === "fail").length;
     if (ui.lastRuns.length) toast(failed ? `${failed} of ${ui.lastRuns.length} failed` : ui.lastRuns.some((r) => r.status === "stopped") ? "Stopped" : ui.lastRuns.length > 1 ? `All ${ui.lastRuns.length} tests passed` : "Test passed");
@@ -1007,6 +1012,9 @@ export function initAutotest(env) {
   };
   const chipFor = (status) => el("span", { className: "chip at-" + status, textContent: { pass: "Passed", fail: "Failed", stopped: "Stopped" }[status] || status });
   const saveText = (text, name, type) => download(new Blob([text], { type }), name);
+  const { iconBtn, group } = iconButtons({ el, onError: showError });
+  // Tests | Results; the one used last is remembered.
+  const tabs = pageTabs({ el, key: "andromon.testsTab", tabs: [["tests", "Tests"], ["results", "Results"]], onPick: () => render() });
   const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
   function renderRecNote() {
@@ -1041,16 +1049,56 @@ export function initAutotest(env) {
   function render() {
     renderPhone();
     const t = openTest();
-    root.replaceChildren(t ? renderEditor(t) : renderList());
-    if (t) { renderSteps(); renderRecNote(); }
+    const results = tabs.get() === "results";
+    const n = ui.lastRuns.length, failed = ui.lastRuns.filter((r) => r.status === "fail").length;
+    tabs.label("tests", tests.length ? `Tests (${tests.length})` : "Tests");
+    tabs.label("results", ui.running ? "Results (running…)" : n ? `Results (${failed ? `${failed} failed` : "all passed"})` : "Results");
+    root.replaceChildren(tabs.node, results ? renderResults() : t ? renderEditor(t) : renderList());
+    if (t && !results) { renderSteps(); renderRecNote(); }
   }
 
   function reportButtons() {
-    if (!ui.lastRuns.length || ui.running) return [];
-    return [
-      btn("Save report", "sm", () => saveText(buildReport(ui.lastRuns, ui.device), `test-report-${stamp()}.html`, "text/html")),
-      btn("JUnit XML", "sm", () => saveText(buildJUnit(ui.lastRuns), `test-results-${stamp()}.xml`, "application/xml"), { title: "For CI systems and test dashboards" }),
-    ];
+    if (!ui.lastRuns.length || ui.running) return null;
+    return group(
+      iconBtn("file-down", "Save the report: HTML, with screenshots", () => saveText(buildReport(ui.lastRuns, ui.device), `test-report-${stamp()}.html`, "text/html")),
+      iconBtn("file-code", "Save JUnit XML: for CI systems and test dashboards", () => saveText(buildJUnit(ui.lastRuns), `test-results-${stamp()}.xml`, "application/xml")));
+  }
+
+  // The Results tab: the last run, one row per test, with the failing step and its screenshot.
+  function renderResults() {
+    const card = el("div", { className: "card" });
+    if (ui.running) {
+      const t = tests.find((x) => x.id === ui.runningId);
+      card.append(el("div", { className: "toolbar" }, el("b", { textContent: `Running${t ? ` “${t.name || "Untitled test"}”` : ""}…` }),
+        el("span", { className: "muted small", textContent: `${ui.lastRuns.length} done` }), el("span", { className: "at-grow" }),
+        group(iconBtn("square", "Stop the run", () => { ui.stop = true; }))));
+      return card;
+    }
+    if (!ui.lastRuns.length) {
+      card.append(el("div", { className: "empty" }, "No results yet. Run a test, or run them all, on the Tests tab."));
+      return card;
+    }
+    const pass = ui.lastRuns.filter((r) => r.status === "pass").length;
+    card.append(el("div", { className: "at-summary " + (pass === ui.lastRuns.length ? "ok" : "bad") },
+      el("b", { textContent: `${pass} of ${ui.lastRuns.length} passed` }),
+      el("span", { className: "small", textContent: " · " + secs(ui.lastRuns.reduce((a, r) => a + r.ms, 0)) }),
+      el("span", { className: "at-grow" }), reportButtons() || ""));
+    const rows = el("tbody");
+    for (const run of ui.lastRuns) {
+      const t = tests.find((x) => x.id === run.testId);
+      const failed = run.steps.find((s) => s.status === "fail");
+      const why = failed ? `Failed at step ${run.steps.indexOf(failed) + 1}${failed.error ? `: ${failed.error}` : ""}` : run.status === "stopped" ? "Stopped before the end" : `${run.steps.length} step${run.steps.length === 1 ? "" : "s"}`;
+      const name = el("td", { className: "at-name" }, el("div", { className: "appname", textContent: run.name || "Untitled test" }),
+        el("div", { className: "muted small", textContent: why }));
+      if (failed?.shot) name.append(el("details", { className: "at-fail" }, el("summary", { textContent: "Screen when it failed" }),
+        el("img", { className: "at-shot", src: failed.shot, alt: "The phone screen when the step failed" })));
+      const open = t ? iconBtn("pencil", "Open this test", () => { tabs.set("tests"); ui.testId = t.id; ui.stepState.clear(); ui.openStep = null; render(); }) : null;
+      const again = t ? iconBtn("play", "Run this test again", () => runTests([t]), { disabled: !t.steps.length }) : null;
+      rows.append(el("tr", {}, name, el("td", {}, chipFor(run.status)), el("td", { className: "muted small", style: "white-space:nowrap", textContent: secs(run.ms) }),
+        el("td", { className: "act" }, group(again, open))));
+    }
+    card.append(el("table", {}, rows));
+    return card;
   }
 
   function newTest() {
@@ -1092,17 +1140,19 @@ export function initAutotest(env) {
     file.addEventListener("change", () => { if (file.files[0]) importTests(file.files[0]); file.value = ""; });
     const bar = el("div", { className: "toolbar" },
       btn("New test", "primary", newTest, { disabled: ui.running }),
-      ui.running ? btn("■ Stop", "", () => { ui.stop = true; }) : btn("▶ Run all", "", () => runTests(tests.filter((t) => t.steps.length)), { disabled: !tests.some((t) => t.steps.length) }),
-      btn("Import…", "sm", () => file.click()), file,
-      btn("Export all", "sm", () => saveText(JSON.stringify({ andromonTests: 1, tests: tests.map(exportable) }, null, 2), `tests-${stamp()}.json`, "application/json"), { disabled: !tests.length }),
+      group(
+        ui.running ? iconBtn("square", "Stop the run", () => { ui.stop = true; })
+          : iconBtn("play", "Run all tests", () => runTests(tests.filter((t) => t.steps.length)), { disabled: !tests.some((t) => t.steps.length) }),
+        iconBtn("upload", "Import tests from a file", () => file.click()),
+        iconBtn("download", "Export all tests to a file", () => saveText(JSON.stringify({ andromonTests: 1, tests: tests.map(exportable) }, null, 2), `tests-${stamp()}.json`, "application/json"), { disabled: !tests.length })),
+      file,
     );
     card.append(bar);
     if (ui.lastRuns.length && !ui.running) {
       const pass = ui.lastRuns.filter((r) => r.status === "pass").length;
       card.append(el("div", { className: "at-summary " + (pass === ui.lastRuns.length ? "ok" : "bad") },
-        el("b", { textContent: `${pass} of ${ui.lastRuns.length} passed` }),
-        el("span", { className: "small", textContent: " · " + secs(ui.lastRuns.reduce((a, r) => a + r.ms, 0)) }),
-        el("span", { className: "at-grow" }), ...reportButtons()));
+        el("b", { textContent: `Last run: ${pass} of ${ui.lastRuns.length} passed` }),
+        el("span", { className: "at-grow" }), btn("See results", "sm", () => { tabs.set("results"); render(); })));
     }
     if (!tests.length) {
       card.append(el("div", { className: "at-empty" },
@@ -1124,11 +1174,12 @@ export function initAutotest(env) {
       const name = el("td", { className: "at-name" }, el("div", { className: "appname", textContent: t.name || "Untitled test" }),
         el("div", { className: "muted small", textContent: `${t.steps.length} step${t.steps.length === 1 ? "" : "s"}${t.app ? " · " + t.app : ""}` }));
       name.addEventListener("click", open);
-      const del = btn("Delete", "sm danger", null, { disabled: ui.running });
-      armedClick(del, () => { tests = tests.filter((x) => x !== t); ui.lastRuns = ui.lastRuns.filter((r) => r.testId !== t.id); save(); render(); });
-      rows.append(el("tr", {}, name, el("td", {}, status), el("td", { className: "act" },
-        btn("▶ Run", "sm", () => runTests([t]), { disabled: ui.running || !t.steps.length }),
-        btn("Open", "sm", open, { disabled: ui.running }), del)));
+      const del = iconBtn("trash-2", "Delete this test", null, { cls: "fx-gb danger", disabled: ui.running });
+      armedClick(del, () => { tests = tests.filter((x) => x !== t); ui.lastRuns = ui.lastRuns.filter((r) => r.testId !== t.id); save(); render(); },
+        { title: `Delete the test “${t.name || "Untitled"}”?`, body: "Its steps and the results of its runs are removed from this computer. This can't be undone.", confirm: "Delete" });
+      rows.append(el("tr", {}, name, el("td", {}, status), el("td", { className: "act" }, group(
+        iconBtn("play", "Run this test", () => runTests([t]), { disabled: ui.running || !t.steps.length }),
+        iconBtn("pencil", "Open this test", open, { disabled: ui.running }), del))));
     }
     card.append(el("table", {}, rows));
     return card;
@@ -1149,7 +1200,7 @@ export function initAutotest(env) {
     const name = el("input", { type: "text", id: "atName", value: t.name, placeholder: "Test name, e.g. Log in with a wrong password", disabled: locked });
     name.addEventListener("input", () => { t.name = name.value; t.updated = Date.now(); save(); });
     card.append(el("div", { className: "toolbar" },
-      btn("← All tests", "sm", () => { stopRecording(); cancelPick(); ui.testId = null; render(); }, { disabled: locked }), name));
+      iconBtn("arrow-left", "Back to all tests", () => { stopRecording(); cancelPick(); ui.testId = null; render(); }, { cls: "fx-ib", disabled: locked }), name));
 
     const list = el("datalist", { id: "atPkgs" });
     const app = el("input", { type: "text", id: "atApp", className: "mono", value: t.app, placeholder: "App to test (package name)", disabled: locked, spellcheck: false });
@@ -1157,35 +1208,37 @@ export function initAutotest(env) {
     app.addEventListener("input", () => { t.app = app.value.trim(); save(); });
     app.addEventListener("focus", () => loadPackages().then((p) => { if (!list.children.length) list.append(...p.map((x) => el("option", { value: x }))); }).catch(() => {}), { once: true });
     card.append(el("div", { className: "toolbar" }, el("span", { className: "muted small", textContent: "App" }), app, list,
-      btn("Use the app on screen", "sm", async () => {
+      iconBtn("smartphone", "Use the app on screen: the one open on the phone now", async () => {
         const s = await readScreen();
         if (!s.pkg) throw new Error("Couldn't tell which app is on the screen");
         t.app = app.value = s.pkg; save();
-      }, { disabled: locked })));
+      }, { cls: "fx-ib", disabled: locked })));
 
     const main = el("div", { className: "toolbar" });
     if (ui.recording) main.append(btn("■ Stop recording", "rec-on", stopRecording), el("span", { className: "chip warn", id: "atBusy", hidden: true, textContent: "Working on the phone…" }));
     else main.append(btn("● Record", "primary", startRecording, { disabled: locked, title: t.steps.length ? "New steps are added after the last one" : "" }));
-    if (ui.running) main.append(btn("■ Stop", "", () => { ui.stop = true; }));
-    else main.append(btn("▶ Run", "", () => runTests([t]), { disabled: !t.steps.length || ui.recording }));
-    main.append(el("span", { className: "at-grow" }),
-      btn("Export", "sm", () => saveText(JSON.stringify(exportable(t), null, 2), `${(t.name || "test").replace(/[^\w-]+/g, "_").slice(0, 40)}.json`, "application/json"), { disabled: !t.steps.length }));
+    main.append(group(
+      ui.running ? iconBtn("square", "Stop the run", () => { ui.stop = true; })
+        : needsSteps(iconBtn("play", "Run this test", () => runTests([t]), { disabled: !t.steps.length || ui.recording })),
+      needsSteps(iconBtn("download", "Export this test to a file", () => saveText(JSON.stringify(exportable(t), null, 2), `${(t.name || "test").replace(/[^\w-]+/g, "_").slice(0, 40)}.json`, "application/json"), { disabled: !t.steps.length }))));
     card.append(main);
 
-    const add = (label, title, fn) => btn(label, "sm", fn, { disabled: locked, title });
+    const add = (name, title, fn) => iconBtn(name, title, fn, { disabled: locked });
     const addHere = async (step, open = false) => {
       const put = () => { const s = addStep(step, 0); ui.openStep = open && s ? s.id : null; renderSteps(true); };
       if (ui.recording) await enqueue(async () => put()); else put();
     };
-    card.append(el("div", { className: "toolbar at-add" }, el("span", { className: "muted small", textContent: "Add" }),
-      ui.picking ? btn("Cancel check", "sm", cancelPick)
-        : add("Check element…", "Then click something on the phone screen: the test fails if it isn't shown", () => startPick("assertVisible")),
-      add("Check text", "The test fails if this text isn't on the screen", () => addHere({ type: "assertVisible", target: { t: "", mode: "contains" } }, true)),
-      add("Wait", "Pause for a fixed time", () => addHere({ type: "wait", ms: 2000 })),
-      add("Screenshot", "Saved into the report", () => addHere({ type: "shot" })),
-      add("Open app", "Start (or restart) an app", () => addHere({ type: "launch", pkg: t.app, fresh: true })),
-      add("Back", "", () => (ui.recording ? recordKey("back") : addHere({ type: "key", key: "back" }))),
-      add("Enter", "The keyboard's Enter / Search / Done key", () => (ui.recording ? recordKey("enter") : addHere({ type: "key", key: "enter" }))),
+    card.append(el("div", { className: "toolbar at-add" }, el("span", { className: "muted small", textContent: "Add a step" }),
+      group(
+        add("scan-eye", "Check element: then click something on the phone screen; the test fails if it isn't shown", () => startPick("assertVisible")),
+        add("file-type", "Check text: the test fails if this text isn't on the screen", () => addHere({ type: "assertVisible", target: { t: "", mode: "contains" } }, true)),
+        add("timer", "Wait: pause for 2 seconds (click the step to change it)", () => addHere({ type: "wait", ms: 2000 })),
+        add("camera", "Screenshot: saved into the report", () => addHere({ type: "shot" })),
+        add("package", "Open app: start (or restart) the app being tested", () => addHere({ type: "launch", pkg: t.app, fresh: true }))),
+      group(
+        add("arrow-left", "Press Back", () => (ui.recording ? recordKey("back") : addHere({ type: "key", key: "back" }))),
+        add("corner-down-left", "Press Enter: the keyboard's Enter, Search or Done key", () => (ui.recording ? recordKey("enter") : addHere({ type: "key", key: "enter" })))),
+      ui.picking ? btn("Cancel check", "sm", cancelPick) : "",
     ));
     if (ui.recording) card.append(el("div", { className: "notice at-hint", id: "atRecNote" }));
 
@@ -1194,7 +1247,7 @@ export function initAutotest(env) {
       const failed = run.steps.find((s) => s.status === "fail");
       card.append(el("div", { className: "at-summary " + (run.status === "pass" ? "ok" : "bad") },
         el("b", { textContent: run.status === "pass" ? "Passed" : run.status === "stopped" ? "Stopped" : `Failed at step ${run.steps.indexOf(failed) + 1}` }),
-        el("span", { className: "small", textContent: " · " + secs(run.ms) }), el("span", { className: "at-grow" }), ...reportButtons()));
+        el("span", { className: "small", textContent: " · " + secs(run.ms) }), el("span", { className: "at-grow" }), reportButtons() || ""));
       if (failed?.shot) {
         const img = el("img", { className: "at-shot", src: failed.shot, alt: "The phone screen when the step failed" });
         card.append(el("details", { className: "at-fail" }, el("summary", { textContent: "Screen when it failed" }), img));
@@ -1205,7 +1258,9 @@ export function initAutotest(env) {
     return wrap;
   }
 
-  const ICON = { tap: "●", long: "◉", swipe: "⇅", type: "⌨", key: "⏎", wait: "⏱", assertVisible: "✓", assertGone: "✕", launch: "▶", shot: "▣" };
+  // Buttons that only work once the test has steps (Run, Export): renderSteps() keeps them in step.
+  const needsSteps = (b) => { b.dataset.needsSteps = ""; return b; };
+  const ICON = { tap: "circle-dot", long: "circle-dot", swipe: "arrow-up", type: "file-type", key: "corner-down-left", wait: "timer", assertVisible: "scan-eye", assertGone: "eye-off", launch: "package", shot: "camera" };
   function stepStatus(li, id) {
     const st = ui.stepState.get(id) || {};
     li.dataset.status = st.status || "";
@@ -1225,6 +1280,7 @@ export function initAutotest(env) {
     const t = openTest(), ol = $("atSteps");
     if (!t || !ol) return;
     const locked = ui.running;
+    for (const b of root.querySelectorAll("[data-needs-steps]")) b.disabled = !t.steps.length || ui.recording || ui.running;
     ol.replaceChildren();
     if (!t.steps.length) {
       ol.append(el("li", { className: "at-none muted", textContent: ui.recording ? "Waiting for your first action on the phone screen…" : "No steps yet. Click ● Record and use the app, or add steps with the buttons above." }));
@@ -1236,15 +1292,15 @@ export function initAutotest(env) {
       const detail = s.target && s.by !== "position" ? selectorDetail(s.target) : s.type === "tap" || s.type === "long" ? "by position on the screen" : "";
       const head = el("div", { className: "at-head" },
         el("span", { className: "at-n", textContent: i + 1 }),
-        el("span", { className: "at-ic", textContent: ICON[s.type] || "•" }),
+        el("span", { className: "at-ic" }, icon(ICON[s.type] || "circle")),
         el("div", { className: "at-txt" }, el("div", { textContent: describeStep(s) }), detail ? el("div", { className: "muted small", textContent: detail }) : ""),
         el("span", { className: "at-st small" }));
       if (!locked) {
         const move = (d) => { const j = i + d; if (j < 0 || j >= t.steps.length) return; [t.steps[i], t.steps[j]] = [t.steps[j], t.steps[i]]; save(); renderSteps(); };
-        const tools = el("span", { className: "at-tools" },
-          btn("↑", "sm", () => move(-1), { title: "Move up", disabled: i === 0 }),
-          btn("↓", "sm", () => move(1), { title: "Move down", disabled: i === t.steps.length - 1 }),
-          btn("✕", "sm", () => { t.steps.splice(i, 1); ui.stepState.delete(s.id); save(); renderSteps(); }, { title: "Delete this step" }));
+        const tools = el("span", { className: "at-tools" }, group(
+          iconBtn("arrow-up", "Move up", () => move(-1), { disabled: i === 0 }),
+          iconBtn("arrow-down", "Move down", () => move(1), { disabled: i === t.steps.length - 1 }),
+          iconBtn("x", "Delete this step", () => { t.steps.splice(i, 1); ui.stepState.delete(s.id); save(); renderSteps(); })));
         tools.addEventListener("click", (e) => e.stopPropagation());
         head.append(tools);
         head.addEventListener("click", () => { ui.openStep = ui.openStep === s.id ? null : s.id; renderSteps(); });
@@ -1329,6 +1385,8 @@ export function initAutotest(env) {
 
   // phone-side buttons
   $("atStart").addEventListener("click", () => showPhone().catch(showError));
+  // The phone keys above the phone screen get the same popovers as the other icon buttons.
+  for (const b of $("atNav").querySelectorAll("button[data-k]")) tipFor(b, b.title || b.getAttribute("aria-label") || "");
   $("atNav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-k]"); if (!b || ui.running) return;
     if (b.dataset.k === "stop") { stopRecording(); cancelPick(); stopMirror(); return; }
