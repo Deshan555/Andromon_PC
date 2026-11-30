@@ -2,9 +2,6 @@ node_modules/
 dist/
 renderer/app.js
 renderer/app.js.map
-# Voice typing's worker and speech engine files, made by npm run build:renderer
-renderer/voiceworker.js
-renderer/ort/
 .DS_Store
 # Installers made by build/release.py (build/ also holds tracked build resources)
 build/*.dmg

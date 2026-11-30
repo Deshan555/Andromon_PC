@@ -201,7 +201,6 @@ contextBridge.exposeInMainWorld("andromon", {
   app: {
     info: () => call("app:info"),
     computer: () => call("app:computer"),
-    micAccess: () => call("app:micAccess"),
     openData: () => call("app:openData"),
     saveOpen: () => call("app:saveOpen"),
     saveAsk: (ask) => call("app:saveAsk", !!ask),

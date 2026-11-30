@@ -189,7 +189,6 @@ The **SD card recovery** page (Files & media, works without a phone) recovers de
 Andromon uses no AI until you opt in at **Settings › AI features › Turn on AI features**. Turning it off stops everything below and hides its buttons and shortcuts. Each part also has its own switch:
 
 - **Ask your phone**: a private assistant (`src/assistant.js`) run by a model in [Ollama](https://ollama.com) on this computer.
-- **Voice typing** (`src/voice.js`, `src/voiceworker.js`): say it and it's typed. A microphone button sits beside Ask your phone, the screen mirror's *Type here* box, new text messages and notification replies; ⌘/Ctrl + Shift + Space works in any text field (press again, Stop or Enter to finish; Esc throws it away). Speech becomes text on this computer with OpenAI's open Whisper model (Tiny, Base or Small), on the graphics chip (WebGPU) when there is one, otherwise the processor. The model is downloaded from Hugging Face once, after asking and saying its size; recordings are never saved or sent anywhere. The microphone is only allowed for audio, and only for Andromon's own pages (`main.js`); on macOS the system asks once.
 - **AI access**: an MCP server so AI apps on this computer can use the phone through allowed tools (`mcp.js`, `src/mcp.js`). Off until turned on, too.
 
 The switch is kept in `localStorage` (`andromon.ai`, `src/ai.js`). If AI access was left on from an earlier version while AI features are off, it is stopped when the app starts.
@@ -316,8 +315,6 @@ The companion app ([Andromon-android](https://github.com/Deshan555/Andromon-andr
 | Poppins font, subset to Latin (same files as the companion) | SIL OFL 1.1 | `renderer/fonts/`, licence in `renderer/fonts/OFL.txt` |
 | [Lucide](https://lucide.dev) icons | ISC (parts derived from Feather, MIT) | Inline SVGs in the sidebar and overview (same icon set as the companion) |
 | LocalSend protocol | Apache-2.0 (spec) | Implemented from the spec; no LocalSend code is included |
-| [transformers.js](https://github.com/huggingface/transformers.js) and ONNX Runtime Web | Apache-2.0 / MIT | Voice typing's speech engine: bundled into `renderer/voiceworker.js`, and its WebAssembly files copied to `renderer/ort/` (`scripts/copy-ort.js`) |
-| Whisper models (`onnx-community/whisper-*`) | MIT | **Not bundled.** Downloaded from Hugging Face only after the person turns on AI features and agrees to the download; kept in the app's cache, removable in Settings |
 
 ## Security
 

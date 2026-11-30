@@ -67,7 +67,7 @@ export function initAssistant(ctx) {
       iconBtn("plus", "New chat", () => newChat()), iconBtn("gear", "Settings", () => { close(); show("settings/ai"); }), iconBtn("close", "Close (Esc)", () => close())),
     el("div", { className: "as-bar" }, modelSel),
     note, list,
-    el("div", { className: "as-foot" }, input, ctx.voice ? ctx.voice.micFor(input, "as-mic") : "", send));
+    el("div", { className: "as-foot" }, input, send));
   drawer.setAttribute("role", "complementary");
   drawer.setAttribute("aria-label", "Ask your phone");
   document.body.append(drawer);

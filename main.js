@@ -187,16 +187,14 @@ function allowWebUsb() {
   const fromApp = (origin) => typeof origin === "string" && origin.startsWith(ORIGIN);
 
   // Only our own UI may use USB, go full screen (screen mirror), save into a folder it picks, and write the clipboard
-  // (text copied on the phone). The microphone, audio only, for Voice typing (src/voice.js; it only asks after the
-  // person opted in to AI features). Every other permission (camera, location...) is denied.
+  // (text copied on the phone). Every other permission (camera, mic, location...) is denied.
   // "fileSystem": the folder picker used by Photos/Music "Copy to computer" (File System Access API).
   // "clipboard-read": Overview › Phone links › "Copy to phone's clipboard" reads this computer's clipboard on a click.
   const ALLOWED = new Set(["usb", "fullscreen", "clipboard-sanitized-write", "clipboard-read", "fileSystem"]);
-  const audioOnly = (d) => { const t = d?.mediaTypes || (d?.mediaType ? [d.mediaType] : []); return t.length > 0 && t.every((x) => x === "audio"); };
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) =>
-    (ALLOWED.has(permission) || (permission === "media" && audioOnly(details))) && fromApp(requestingOrigin));
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) =>
+    ALLOWED.has(permission) && fromApp(requestingOrigin));
   ses.setPermissionRequestHandler((wc, permission, callback, details) =>
-    callback((ALLOWED.has(permission) || (permission === "media" && audioOnly(details))) && fromApp(details?.requestingUrl || wc?.getURL())));
+    callback(ALLOWED.has(permission) && fromApp(details?.requestingUrl || wc?.getURL())));
   ses.setDevicePermissionHandler((details) => details.deviceType === "usb" && fromApp(details.origin));
 
   // Chromium has no built-in WebUSB picker in Electron, so we provide one.
