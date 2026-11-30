@@ -8,9 +8,13 @@
 //    computer's media keys and Now Playing (Media Session). Songs come over USB one at a time; the
 //    next one is fetched while the current one plays.
 // Volume, mute, speed, shuffle and repeat are remembered (localStorage "andromon.player").
+// The music player's EQ button opens the equalizer drawer (./equalizer.js).
 // Starting any player pauses the others.
 
+import { attach as eqAttach, toggleDrawer as eqDrawer, onDrawer as onEqDrawer, eq } from "./equalizer.js";
+
 const SVG = {
+  eq: '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/>',
   play: '<path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" class="fill"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1.2" class="fill"/><rect x="14" y="4" width="4" height="16" rx="1.2" class="fill"/>',
   prev: '<path d="M18 19.5V4.5a1 1 0 0 0-1.53-.85L6.5 10.9a1.3 1.3 0 0 0 0 2.2l9.97 7.25A1 1 0 0 0 18 19.5z" class="fill"/><path d="M5 4v16"/>',
@@ -258,10 +262,13 @@ export function initMusicDock({ fmtSize, toast }) {
   const vol = volumeControl(() => audio);
   const queueBtn = ibtn("queue", "Queue", "pl-toggle"), close = ibtn("x", "Stop and close");
   const queueBox = div("pl-queue"); queueBox.hidden = true;
+  const eqBtn = ibtn("eq", "Equalizer", "pl-toggle");
+  const paintEq = () => { const e = eq.get(); eqBtn.classList.toggle("eq-active", e.on && e.name !== "Flat"); eqBtn.title = `Equalizer: ${e.on ? e.name : "off"}`; };
+  eq.subscribe(paintEq);
   const dock = div("mdock",
     info,
     div("pl-center", div("pl-row pl-btns", shuffle, prev, play, next, repeat), div("pl-row pl-seek", cur, seek.node, dur)),
-    div("pl-row pl-right", queueBtn, vol.node, close),
+    div("pl-row pl-right", eqBtn, queueBtn, vol.node, close),
     queueBox, audio);
   dock.hidden = true; dock.setAttribute("role", "region"); dock.setAttribute("aria-label", "Music player");
   document.body.append(dock);
@@ -383,7 +390,16 @@ export function initMusicDock({ fmtSize, toast }) {
     toast?.(prefs.shuffle ? "Shuffle on" : "Shuffle off");
   };
   repeat.onclick = () => { savePrefs({ repeat: { off: "all", all: "one", one: "off" }[prefs.repeat] }); renderButtons(); renderQueue(); };
-  queueBtn.onclick = () => { queueBox.hidden = !queueBox.hidden; queueBtn.classList.toggle("on", !queueBox.hidden); renderQueue(); queueBox.querySelector(".on")?.scrollIntoView({ block: "nearest" }); };
+  queueBtn.onclick = () => {
+    queueBox.hidden = !queueBox.hidden; queueBtn.classList.toggle("on", !queueBox.hidden);
+    renderQueue(); queueBox.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  };
+  const toggleEq = (show) => eqDrawer(show, eqBtn);
+  eqBtn.onclick = () => toggleEq();
+  onEqDrawer((on) => { eqBtn.classList.toggle("on", on); eqBtn.setAttribute("aria-expanded", String(on)); });
+  // The first play routes the sound through the equalizer (it needs the click that started it).
+  audio.addEventListener("play", () => eqAttach(audio));
+  paintEq();
   info.onclick = () => how?.onOpen?.();
   dock.addEventListener("keydown", (e) => {
     if (e.target.closest(".pl-slider")) return;
@@ -417,6 +433,7 @@ export function initMusicDock({ fmtSize, toast }) {
     },
     stop,
     current: () => item,
+    toggleEq,
     /** Songs deleted from the phone: drop them from the queue (stop if the playing one went). */
     remove(keys) {
       if (!how || !item) return;

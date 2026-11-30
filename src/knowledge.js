@@ -76,7 +76,7 @@ const PAGES = {
     name: "Music",
     intro: "The phone's songs: browse, play here, copy, add.",
     how: ["Songs come from the phone's media library through the companion app.", "Switch between songs, artists and albums at the top.", "Click a song to play it on this computer.", "Tick songs to copy them here or delete them; Add music puts files on the phone."],
-    tips: [],
+    tips: ["Equalizer (button at the top, or the sliders button in the player bar): ten bands, a preamp and presets such as Bass boost or Vocal. It changes the sound on this computer only, and is remembered."],
     tour: [["#muView", "Songs, artists, albums", "Three ways to look at the same library."], ["#muSearch", "Search", "By title, artist or album."], ["#muAdd", "Add music", "Copies audio files from this computer to the phone."], ["#muBody", "The library", "Click to play, tick to select."]],
   },
   wifi: {

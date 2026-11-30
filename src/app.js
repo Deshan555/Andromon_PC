@@ -41,6 +41,7 @@ import { initBattery } from "./battery.js";
 import { initMemory } from "./memory.js";
 import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
+import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer as onEqDrawer } from "./equalizer.js";
 import { tipFor } from "./iconbtn.js";
 import { confirmDialog } from "./confirm.js";
 import { initRepair } from "./repair.js";
@@ -4684,7 +4685,14 @@ function stopSong() { musicDock?.stop(); }
 // music toolbar
 $("muView").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; media.music.view = b.dataset.v; media.music.group = null; media.music.dups = null; renderMusic(); });
 $("muSearch").addEventListener("input", () => { media.music.q = $("muSearch").value.trim(); clearTimeout(media.music.qt); media.music.qt = setTimeout(renderMusic, 200); });
-$("muAll").addEventListener("change", () => { media.music.allAudio = $("muAll").checked; loadMusic(true).catch(showError); });
+$("muAll").addEventListener("change", () => { media.music.allAudio = $("muAll").checked; paintMusicToggle(); loadMusic(true).catch(showError); });
+// The Music page's actions are icons; each one's name is its popover and what screen readers say.
+for (const b of document.querySelectorAll("[data-panel=music] [data-tip]")) tipFor(b, b.dataset.tipSub ? `${b.dataset.tip}: ${b.dataset.tipSub}` : b.dataset.tip);
+function paintMusicToggle() {
+  const on = $("muAll").checked;
+  $("muAllBtn").classList.toggle("on", on); $("muAllBtn").setAttribute("aria-pressed", String(on));
+}
+$("muAllBtn").addEventListener("click", () => { $("muAll").checked = !$("muAll").checked; $("muAll").dispatchEvent(new Event("change")); });
 $("muReload").addEventListener("click", () => loadMusic(true).catch(showError));
 $("muAdd").addEventListener("click", () => $("muAddInput").click());
 $("muAddInput").addEventListener("change", async (e) => {
@@ -4693,10 +4701,14 @@ $("muAddInput").addEventListener("change", async (e) => {
   const root = (media.music.items.find((it) => /^\/storage\/emulated\/\d+\//.test(it.path))?.path.match(/^\/storage\/emulated\/\d+/) || ["/storage/emulated/0"])[0];
   try { await addMediaFiles(files, () => `${root}/Music/Andromon`, $("muProgress")); await loadMusic(true); } catch (err) { showError(err); }
 });
+// The equalizer (./equalizer.js) opens in a drawer on the right, the same one as the player's EQ button.
+$("muEq").addEventListener("click", () => eqDrawer(undefined, $("muEq")));
+onEqDrawer((on) => { $("muEq").setAttribute("aria-expanded", String(on)); $("muEq").classList.toggle("on", on); });
 $("muDups").addEventListener("click", async () => {
-  const b = $("muDups"); busy(b, true, "Searching…");
+  const b = $("muDups"), ic = b.firstElementChild;
+  b.disabled = true; b.setAttribute("aria-busy", "true"); b.replaceChildren(spinner()); // an icon button: the spinner takes the icon's place
   try { media.music.dups = await findDuplicates(["audio"], $("muProgress")); renderMusic(); }
-  catch (e) { showError(e); } finally { busy(b, false); }
+  catch (e) { showError(e); } finally { b.replaceChildren(ic); b.disabled = false; b.removeAttribute("aria-busy"); }
 });
 
 function resetMedia() {
