@@ -32,6 +32,10 @@ const releaseRepo = process.env.RELEASE_REPOSITORY || repo;
 const commit = process.env.SOURCE_SHA || (process.env.SOURCE_REPOSITORY ? "" : process.env.GITHUB_SHA) || git("rev-parse", "HEAD");
 const build = Number(process.env.GITHUB_RUN_NUMBER) || 0;
 const tag = `v${pkg.version}`;
+// What's new, written by hand for a version (release-notes/<version>.md, optional): it goes above the
+// list of commits in the GitHub Release and in CHANGELOG.md. Its headings start at ###.
+let highlights = "";
+try { highlights = fs.readFileSync(path.join(root, "release-notes", `${pkg.version}.md`), "utf8").trim(); } catch {}
 const date = new Date().toISOString();
 
 // ---------- the installers ----------
@@ -132,11 +136,12 @@ const list = (cs, none) => (cs.length ? cs.map((c) => `- ${c.subject} (\`${c.sha
 const has = (platform) => files.some((f) => f.platform === platform);
 const section = [
   `## ${tag}${build ? ` (build ${build})` : ""} · ${date.slice(0, 10)}`, "",
-  ...(companion ? ["### Desktop and web", ""] : []),
+  ...(highlights ? [highlights, "", "### Every change", ""] : []),
+  ...(companion ? [highlights ? "#### Desktop and web" : "### Desktop and web", ""] : []),
   ...list(changes, "- Rebuilt; no changes to the app."),
   ...(previous ? [] : ["", "First build recorded here: the list shows the latest commits, not everything before it."]),
   ...(companion ? [
-    "", `### Phone app ${companion.version}${companion.build ? ` (build ${companion.build})` : ""}`, "",
+    "", `${highlights ? "####" : "###"} Phone app ${companion.version}${companion.build ? ` (build ${companion.build})` : ""}`, "",
     ...(companion.fromApk ? [`- The phone app bundled in this build (version code ${companion.versionCode}). Its changes are in the Android repository.`]
       : [...list(companion.changes, "- No changes to the phone app."),
         ...(companion.since ? [] : ["", "The list shows the phone app's latest commits, not everything before it."])]),
@@ -156,6 +161,7 @@ fs.writeFileSync(logFile, `${HEAD}\n${section}${rest ? "\n" + rest : ""}`);
 if (process.argv[3]) {
   const link = (c) => `- ${c.subject} ([\`${c.sha}\`](https://github.com/${repo}/commit/${c.sha}))`;
   fs.writeFileSync(process.argv[3], [
+    ...(highlights ? [`## What's new in ${pkg.version.replace(/\.0$/, "")}`, "", highlights, ""] : []),
     `## What's changed${build ? ` in build ${build}` : ""}`, "",
     ...(changes.length ? changes.map(link) : ["- Rebuilt; no changes to the app."]), "",
     previous?.commit
