@@ -2,7 +2,9 @@
 // F-Droid's catalogue and apps, the debloat list), with progress, speed, cancel and a short history.
 // The downloads themselves run in the main process (revanced.js, fdroid.js), which announce
 // { kind: "download", phase: "start" | "end" } and { kind: "progress", done, total } on their event
-// channels; this file only listens. The Downloads button at the top of every page opens the list.
+// channels; this file only listens. The Downloads button at the top of every page opens the list; it
+// shows only while something downloads (or its list is open). open(anchor) shows the list under
+// another button, for the history when nothing is running.
 
 const HISTORY_KEY = "andromon.downloads", HISTORY_MAX = 30;
 
@@ -119,6 +121,7 @@ export function initDownloads({ $, el, fmtSize, fmtDate, show }) {
     const all = known.length ? Math.floor((known.reduce((n, i) => n + i.done, 0) / known.reduce((n, i) => n + i.total, 0)) * 100) : null;
     btn.title = active.length ? `Downloading ${active.length === 1 ? active[0].title : active.length + " files"}${all != null ? ` · ${all}%` : ""}` : "Downloads";
     btn.classList.toggle("dl-busy", active.length > 0);
+    btn.hidden = !active.length && panel.hidden; // only while something downloads
     btn.style.setProperty("--dl", `${all ?? 0}%`);
     if (panel.hidden) return;
     $("dlClear").hidden = !items.some((i) => i.state !== "active");
@@ -135,10 +138,12 @@ export function initDownloads({ $, el, fmtSize, fmtDate, show }) {
         on ? bar(it) : "");
     }));
   }
-  function open(on) {
+  let anchor = null; // the button the list hangs under while the Downloads button is hidden
+  function open(on, under = null) {
     panel.hidden = !on; btn.setAttribute("aria-expanded", String(on));
-    if (!on) return;
-    const r = btn.getBoundingClientRect();
+    if (!on) { anchor = null; changed(); return; }
+    if (under) anchor = under;
+    const r = (btn.hidden && anchor ? anchor : btn).getBoundingClientRect();
     panel.style.top = `${Math.round(r.bottom + 10)}px`;
     panel.style.right = `${Math.max(16, Math.round(innerWidth - r.right))}px`;
     render();
@@ -157,6 +162,6 @@ export function initDownloads({ $, el, fmtSize, fmtDate, show }) {
     /** Running downloads from one source ("rv", "fd", "uad"). */
     active: (src) => items.filter((i) => i.state === "active" && i.src === src),
     onChange: (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
-    open: () => open(true),
+    open: (under) => open(true, under),
   };
 }

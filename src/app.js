@@ -5100,8 +5100,7 @@ async function feedbackDetails() {
   }
   return [["Andromon", `${pkg.version}${build ? ` (build ${build})` : ""}`], ["Computer", computer], ["Phone", phone], ["Companion", companion]];
 }
-const feedback = initFeedback({ el, toast, details: feedbackDetails });
-$("feedbackBtn").addEventListener("click", () => feedback.open());
+const feedback = initFeedback({ el, toast, details: feedbackDetails }); // opened from Settings › Feedback and Search
 
 // ---------- Settings › AI access: the tools the MCP server offers to AI apps (see ./mcp.js and ../mcp.js) ----------
 const mcpUi = globalThis.andromon?.mcp ? initMcp({

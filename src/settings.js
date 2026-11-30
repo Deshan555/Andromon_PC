@@ -29,6 +29,7 @@ const ICONS = {
   accessibility: '<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  feedback: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M12 7v4"/><path d="M12 15h.01"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
@@ -446,14 +447,21 @@ export function initSettings(ctx) {
       card("Andromon",
         row("Version", `${pkg.version}${data.upd?.current.build ? ` (build ${data.upd.current.build})` : ""} · bundles companion app version ${ctx.companionVersion}` + (data.info ? ` · Electron ${data.info.versions.electron}` : ""), ""),
         ...(api.updates ? updateRows() : [])),
-      card("Help improve Andromon",
-        row("Report a problem or tell us what you think", "Opens GitHub in your browser; nothing is sent until you press Submit there",
-          el("div", { className: "set-links" }, ...[["Report a bug", "bug"], ["Send feedback", "feedback"]].map(([label, kind]) => {
-            const b = el("button", { className: "btn sm", type: "button", textContent: label }); b.onclick = () => ctx.feedback?.open(kind); return b;
-          })))),
       card("Source code and credits",
         row("Source code", "", el("div", { className: "set-links" }, a("PC app", "https://github.com/Deshan555/Andromon_PC"), a("Android companion", "https://github.com/Deshan555/Andromon-android"))),
         row("Credits", "ADB by Tango (ya-webadb) · screen mirroring by scrcpy · Wi‑Fi transfer speaks the LocalSend protocol · icons by Lucide · Poppins type", "")),
+    ];
+  }
+
+  // ---------- feedback: a bug report or an idea, written here and sent from GitHub (./feedback.js) ----------
+  function feedbackPage() {
+    const open = (label, kind) => { const b = el("button", { className: "btn sm", type: "button", textContent: label }); b.onclick = () => ctx.feedback?.open(kind); return b; };
+    return [
+      card("Help improve Andromon",
+        row("Report a bug", "Something doesn't work? Describe what happened; the app, computer and phone versions can be added for you", open("Report a bug…", "bug")),
+        row("Send feedback", "Ideas, likes and dislikes, as a discussion everyone can read and reply to", open("Send feedback…", "feedback"))),
+      card("How it's sent",
+        row("Through GitHub, by you", "The form opens github.com in your browser with your text filled in. Nothing is sent until you press Submit there, with your own GitHub account. No names, serial numbers or anything else from the phone are included", "")),
     ];
   }
 
@@ -504,6 +512,12 @@ export function initSettings(ctx) {
       dlAction("uad", uad ? "Update" : "Download", () => ctx.uad.update())));
     rows.push(dlRow("", "Built into Andromon", [source("scrcpy", "https://github.com/Genymobile/scrcpy"), source("Andromon Companion", "https://github.com/Deshan555/Andromon-android")],
       `Screen mirroring helper ${ctx.scrcpyVersion} · companion app ${ctx.companionVersion}. Nothing to download`));
+    // The list of past downloads: the Downloads button at the top only shows while one runs.
+    if (ctx.downloads) {
+      const show = el("button", { className: "btn sm", type: "button", textContent: "Show list" });
+      show.onclick = (e) => { e.stopPropagation(); ctx.downloads.open(show); };
+      rows.push(row("Recent downloads", "What Andromon downloaded lately, with any that failed. The Downloads button at the top only appears while something downloads", show));
+    }
     return [
       card("Downloads", ...rows),
       api.app && card("Andromon's data", row("Data folder", "Settings, paired phones and everything listed above", group(action("Open folder", "Opening…", () => api.app.openData())))),
@@ -532,7 +546,8 @@ export function initSettings(ctx) {
     { group: "System", id: "ai", title: "AI access (MCP)", sub: "Let Claude, LM Studio or another AI app use the phone", icon: () => svg(ICONS.bot),
       build: () => ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() }), when: () => !!ctx.mcp && !!api.mcp,
       status: () => (ctx.mcp?.status()?.running ? ["On", "good"] : null) },
-    { group: "System", id: "about", title: "About and updates", sub: "Version, updates, feedback and credits", icon: () => svg(ICONS.info), build: aboutPage,
+    { group: "System", id: "feedback", title: "Feedback", sub: "Report a bug or share an idea", icon: () => svg(ICONS.feedback), build: feedbackPage },
+    { group: "System", id: "about", title: "About and updates", sub: "Version, updates and credits", icon: () => svg(ICONS.info), build: aboutPage,
       status: () => (data.upd?.last?.available ? ["Update available", "good"] : null) },
   ];
   const pages = () => PAGES.filter((p) => !p.when || p.when());

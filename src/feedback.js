@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 The Andromon authors
 
-// Feedback in the sidebar and Settings › About: report a bug or send feedback, on GitHub.
+// Feedback in Settings › Feedback and Search: report a bug or send feedback, on GitHub.
 // Nothing is sent from here. The dialog builds a github.com link with the person's text (and, if they
 // leave the box ticked, the app, computer and phone versions) filled in, and opens it in the browser.
 // The person reads it there and presses Submit with their own GitHub account.
