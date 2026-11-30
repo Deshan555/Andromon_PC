@@ -41,6 +41,7 @@ import { initBattery } from "./battery.js";
 import { initMemory } from "./memory.js";
 import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
+import { confirmDialog } from "./confirm.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
 import pkg from "../package.json";
@@ -182,19 +183,19 @@ function busy(btn, on, label) {
 }
 const loadingBox = (text) => el("div", { className: "empty" }, spinner(), " ", text);
 const loadingRow = (cols, text) => el("tr", {}, el("td", { colSpan: cols, className: "empty" }, spinner(), " ", text));
-// Two-click confirm instead of a blocking confirm() dialog.
-function armedClick(btn, action) {
-  const label = btn.textContent;
+// Asks first, in the app's confirmation dialog (./confirm.js), then runs `action`. `ask` is the
+// question ({ title, body, details, confirm, danger }), or a function that makes it when the button is
+// clicked (for counts that change). Without one, the button's own label is asked ("Delete?").
+// The name is from when this was a two-click button; every page passes it as `armedClick`.
+function armedClick(btn, action, ask) {
   btn.addEventListener("click", async () => {
-    if (!btn.classList.contains("armed")) {
-      btn.classList.add("armed"); btn.textContent = "Confirm?";
-      setTimeout(() => { if (btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.textContent = label; } }, 3000);
-      return;
-    }
-    btn.classList.remove("armed"); btn.textContent = label;
-    await action();
+    if (btn.disabled) return;
+    const label = (btn.getAttribute("aria-label") || btn.textContent).trim() || "Continue";
+    const q = { title: `${label}?`, confirm: label, danger: true, ...(typeof ask === "function" ? ask() : ask || {}) };
+    if (await confirmDialog(q)) await action();
   });
 }
+const nThings = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 // Options live in Settings; a page that shows their state links there with this button.
 const settingsLink = (page, text = "Change in Settings") => {
@@ -1185,7 +1186,8 @@ armedClick($("trimCaches"), async () => {
   } finally {
     busy(btn, false);
   }
-});
+}, { title: "Clear every app's cache?", confirm: "Clear caches", danger: false,
+  body: "Android empties the caches of all apps, private ones included. Apps keep their data and settings and rebuild what they need, so some open a little slower the first time." });
 $("appSearch").addEventListener("input", renderApps);
 
 const pkgLines = (out) => out.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("package:")).map((l) => l.slice(8));
@@ -1353,14 +1355,14 @@ function renderApps() {
   $("appRows").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colSpan: 3, className: "empty", textContent: "No packages" }))]));
 }
 
-// A button that shows a busy label while `fn` runs; `confirm` makes it a two-click button.
+// A button that shows a busy label while `fn` runs; `confirm` asks first (true, or the question for armedClick).
 function actionBtn(label, busyLabel, fn, opts = {}) {
   const b = el("button", { className: "btn sm" + (opts.danger ? " danger" : ""), textContent: label, type: "button" });
   const run = async () => {
     busy(b, true, busyLabel);
     try { await fn(); } catch (e) { showError(e); } finally { if (b.isConnected) busy(b, false); }
   };
-  if (opts.confirm) armedClick(b, run); else b.onclick = run;
+  if (opts.confirm) armedClick(b, run, typeof opts.confirm === "object" ? opts.confirm : undefined); else b.onclick = run;
   return b;
 }
 
@@ -1454,7 +1456,7 @@ async function openAppDetail(a) {
       const out = await sh(`pm clear ${shQuote(a.pkg)}`);
       if (!/Success/.test(out)) throw new Error(`Clear data failed: ${pmError(out)}`);
       toast(`Cleared all data for ${a.pkg}`);
-    }, { danger: true, confirm: true }),
+    }, { danger: true, confirm: { title: `Clear all data for ${appMeta.get(a.pkg)?.label || a.pkg}?`, body: "Its settings, accounts, logins and files kept inside the app are erased, as if it had just been installed. This can't be undone.", confirm: "Clear data" } }),
     disabled
       ? actionBtn("Enable", "Enabling…", async () => {
           const out = await sh(`pm enable ${shQuote(a.pkg)}`);
@@ -1465,7 +1467,7 @@ async function openAppDetail(a) {
           const out = await sh(`pm disable-user --user 0 ${shQuote(a.pkg)}`);
           if (!/new state/i.test(out)) throw new Error(`Disable failed: ${pmError(out)}`);
           disabledSet.add(a.pkg); toast(`Disabled ${a.pkg} — it's hidden and can't run until re-enabled`); refresh();
-        }, { danger: true, confirm: true }),
+        }, { danger: true, confirm: { title: `Disable ${appMeta.get(a.pkg)?.label || a.pkg}?`, body: "It stays installed, but it can't run and its icon is hidden until you enable it again here.", confirm: "Disable" } }),
     actionBtn("Show on phone", "…", async () => {
       await sh(`am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d ${shQuote("package:" + a.pkg)}`);
       toast("Opened the app's settings page on the phone");
@@ -1474,7 +1476,8 @@ async function openAppDetail(a) {
     actionBtn(info.system ? "Uninstall (for user)" : "Uninstall", "Removing…", async () => {
       await uninstall(a, info.system);
       box.hidden = true; selectedApp = null; renderApps();
-    }, { danger: true, confirm: true }),
+    }, { danger: true, confirm: { title: `Uninstall ${appMeta.get(a.pkg)?.label || a.pkg}?`, confirm: "Uninstall",
+      body: info.system ? "It is removed for you only. The phone keeps its built-in copy, so it can be put back later (Debloat page, or a factory reset)." : "The app and everything it keeps on the phone are removed. This can't be undone." } }),
   );
 
   const permsTitle = el("h2", { textContent: `Runtime permissions (${info.perms.filter((p) => p.granted).length} of ${info.perms.length} granted)`, style: "margin-top:18px" });
@@ -2375,7 +2378,8 @@ function composer(getTo) {
       await loadMessages(true);
     } catch (e) { showError(e); }
     finally { if (send.isConnected) busy(send, false); }
-  });
+  }, () => ({ title: `Send this text${getTo() ? ` to ${nameFor(getTo()) || getTo()}` : ""}?`, details: [ta.value.trim().slice(0, 300)],
+    body: "The phone sends it as a normal SMS, so your usual charges apply.", confirm: "Send", danger: false }));
   return el("div", { className: "composer" }, ta, send);
 }
 
@@ -3087,6 +3091,9 @@ armedClick($("ntClear"), async () => {
   if (!keys.length) return;
   await cc("notif.dismiss", { keys });
   toast(`Cleared ${keys.length} notifications on the phone`);
+}, () => {
+  const n = [...notifs.items.values()].filter((x) => x.clearable).length;
+  return { title: `Clear ${nThings(n, "notification")}?`, body: "They are dismissed on the phone too. Notifications that can't be cleared (music players, ongoing calls) stay.", confirm: "Clear all" };
 });
 
 function notifCard(n, popup) {
@@ -4067,8 +4074,15 @@ $("dbUpdate").addEventListener("click", async () => {
   try { Object.assign(debloat, await downloadUadList()); await loadDebloat(true); toast("Debloat list updated"); }
   catch (e) { showError(e); } finally { busy(btn, false); }
 });
-armedClick($("dbRemove"), () => debloatApply("remove"));
-armedClick($("dbDisable"), () => debloatApply("disable"));
+const debloatNames = () => [...debloat.selected].map((pkg) => appMeta.get(pkg)?.label ? `${appMeta.get(pkg).label} (${pkg})` : pkg);
+armedClick($("dbRemove"), () => debloatApply("remove"), () => ({
+  title: `Remove ${nThings(debloat.selected.size, "app")} for this user?`, details: debloatNames(), confirm: `Remove ${debloat.selected.size}`,
+  body: "They are uninstalled for you, but the phone keeps their built-in copies, so they can be put back from this page later. Removing the wrong system app can break a feature until it is restored.",
+}));
+armedClick($("dbDisable"), () => debloatApply("disable"), () => ({
+  title: `Disable ${nThings(debloat.selected.size, "app")}?`, details: debloatNames(), confirm: `Disable ${debloat.selected.size}`,
+  body: "They stay installed, but can't run and are hidden until you enable them again.",
+}));
 $("dbRestore").addEventListener("click", () => debloatApply("restore").catch(showError));
 
 // ---------- Photos & Music ----------
@@ -4259,7 +4273,8 @@ function selectionBar(bar, st, all, { onExport, onDelete, onChange }) {
   armedClick(del, async () => {
     busy(del, true, "Deleting…");
     try { await onDelete(chosen); } catch (e) { showError(e); } finally { if (del.isConnected) busy(del, false); }
-  });
+  }, { title: `Delete ${nThings(chosen.length, "item")} from the phone?`, details: chosen.map((it) => it.name || it.title).filter(Boolean),
+    body: "They are deleted from the phone's storage. Andromon can't bring them back.", confirm: `Delete ${chosen.length}` });
   bar.replaceChildren(el("b", { textContent: `${chosen.length} selected` }), el("span", { className: "muted small", textContent: fmtSize(size), style: "flex:1" }), clear, exp, del);
 }
 
@@ -4434,7 +4449,7 @@ async function showViewerItem() {
       v.index = Math.min(v.index, v.list.length - 1);
       showViewerItem(); renderPhotos();
     } catch (e) { showError(e); }
-  });
+  }, { title: `Delete “${it.name}” from the phone?`, body: "It is deleted from the phone's storage. Andromon can't bring it back.", confirm: "Delete" });
   const info = [fmtSize(it.size), fmtDate(it.date, true), it.width && it.height ? `${it.width}×${it.height}` : "", it.album, `${v.index + 1} of ${v.list.length}`].filter(Boolean).join(" · ");
   const body = el("div", { className: "vbody" }, el("div", { className: "muted", textContent: "Loading…" }));
   $("viewer").replaceChildren(
@@ -5041,7 +5056,7 @@ try { if (localStorage.getItem("andromon.debug")) window.ddRevanced = revancedTa
 recoveryTab = initRecovery({ $, el, toast, showError, clearError, fmtSize });
 storageTab = initStorageMap({ $, el, sh, shQuote, fmtSize, toast, showError, armedClick, spinner });
 batteryTab = initBattery({ $, el, sh, cc, companionReady: companionAvailable, showError, spinner });
-memoryTab = initMemory({ $, el, sh, shQuote, fmtSize, toast, showError, spinner, actionBtn, appIdent, checkIcons: checkIconSource, getAdb: () => adb });
+memoryTab = initMemory({ $, el, sh, shQuote, fmtSize, toast, showError, spinner, actionBtn, appIdent, checkIcons: checkIconSource, getAdb: () => adb, appLabel: (pkg) => appMeta.get(pkg)?.label || "" });
 repairTab = !REPAIR_ENABLED ? null : initRepair({
   $, el, toast, showError, clearError, armedClick, fmtSize, busy, makeSwitch, sh, shQuote, withSync, download, track, cc,
   getAdb: () => adb, companionReady: companionAvailable, allPhones, phoneName: (a) => a.banner?.model || a.serial, showView: (v) => show(v),

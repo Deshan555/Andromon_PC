@@ -201,7 +201,7 @@ export function mount(root, ctx) {
       cols = cols.filter((x) => x !== c);
       if (!cols.length) cols.push({ id: uid(), name: "My requests", requests: [newRequest()] });
       cur = { colId: cols[0].id, reqId: cols[0].requests[0]?.id }; saveCols(); renderAll();
-    });
+    }, { title: `Delete the collection “${c.name}”?`, body: `Its ${c.requests.length} request${c.requests.length === 1 ? "" : "s"} are removed from this computer. Export it first to keep a copy.`, confirm: "Delete collection" });
     box.append(name, exp, del);
     anchor.after(box);
   }

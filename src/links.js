@@ -9,6 +9,7 @@
 //
 // Every string from the phone is untrusted: it goes in with textContent / el(), never innerHTML.
 // Clipboard contents are never logged, and never stored.
+import { confirmDialog } from "./confirm.js";
 
 const RECENT_MAX = 6;
 const CLIP_MAX = 200_000; // Links.MAX_CLIP on the phone
@@ -259,23 +260,20 @@ export function initLinks(base) {
 
   // ---------- 4. dial from the PC ----------
   // A Call button for a phone number (Contacts, Call log). Dials on the phone, like "Call back" on
-  // a missed call; the second click confirms. Returns "" for things that aren't phone numbers.
+  // a missed call; it asks before dialing. Returns "" for things that aren't phone numbers.
   function callButton(number, name) {
     const raw = String(number || "").trim();
     if (!/^[+\d*#][\d*#\s().-]*$/.test(raw)) return "";
     const num = raw.replace(/[^\d+*#]/g, "");
     if (!num) return "";
     const who = String(name || "").trim() || raw;
-    // An icon button: the first click arms it (it fills and shows "Call?"), the second one dials.
-    const title = `Call ${who} from the phone (click twice)`;
+    // An icon button: it asks first (./confirm.js), then the phone dials.
+    const title = `Call ${who} from the phone`;
     const b = el("button", { className: "lk-icon lk-call", type: "button", title },
       document.querySelector('#nav button[data-view="calls"] svg')?.cloneNode(true) || "", el("span", { textContent: "Call?" }));
     b.setAttribute("aria-label", title);
-    let timer = 0;
-    const disarm = () => { clearTimeout(timer); b.classList.remove("armed"); };
     b.addEventListener("click", async () => {
-      if (!b.classList.contains("armed")) { b.classList.add("armed"); timer = setTimeout(disarm, 3000); return; }
-      disarm();
+      if (!(await confirmDialog({ title: `Call ${who}?`, details: who !== raw ? [raw] : [], body: "The phone dials the number now.", confirm: "Call", danger: false }))) return;
       if (!getAdb()) return;
       clearError();
       try {

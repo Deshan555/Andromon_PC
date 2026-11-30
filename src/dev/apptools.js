@@ -110,7 +110,7 @@ export function mount(root, ctx) {
     const out = await sh(`pm clear --user 0 ${shQuote(p)}`);
     if (!/success/i.test(out)) throw new Error(`Couldn't clear data: ${errText(out) || "no answer"}`);
     toast("Data cleared"); await launch();
-  }));
+  }), () => ({ title: `Clear all data for ${validPkg() || "this app"}?`, body: "Its settings, accounts, databases and files are erased, then it starts again as if just installed. This can't be undone.", confirm: "Clear data & restart" }));
   const settingsB = btn("App settings on phone", guard(async () => {
     const p = need();
     await sh(`am start --user 0 -a android.settings.APPLICATION_DETAILS_SETTINGS -d ${shQuote("package:" + p)}`);
@@ -491,7 +491,7 @@ export function mount(root, ctx) {
         const out = root2 === "private" ? await sh(`${runAs("rm -r")} ${shQuote(relPath(e.name))} 2>&1`) : await sh(`rm -r ${shQuote(fullShared(e.name))} 2>&1`);
         if (out.trim()) throw new Error(`Couldn't delete: ${out.trim()}`);
         toast(`Deleted ${e.name}`); await loadDir();
-      }));
+      }), { title: `Delete “${e.name}”?`, body: e.dir ? "The folder and everything in it are deleted from the app's storage. This can't be undone." : "The file is deleted from the app's storage. This can't be undone.", confirm: "Delete" });
       act.append(rm);
       tbody.append(el("tr", {}, el("td", {}, name), el("td", { className: "muted", textContent: e.dir ? "" : fmtSize(e.size) }), el("td", { className: "muted", textContent: e.when }), act));
     }

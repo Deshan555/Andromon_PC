@@ -70,7 +70,8 @@ export function mount(root, ctx) {
     label.onclick = () => ctx.printSheet(j.number, el("div", { className: "pr-label" }, ctx.qrImage(`andromon-job:${j.number}`),
       el("div", {}, el("b", { textContent: j.number }), el("div", { textContent: j.customer?.name || "" }), el("div", { textContent: j.device?.model || "" }), el("div", { textContent: j.fault?.slice(0, 80) || "" }))));
     const del = el("button", { className: "btn sm danger", type: "button", textContent: "Delete job" });
-    armedClick(del, async () => { await deleteJob(j); if (ctx.job()?.id === j.id) await ctx.setJob(""); open = null; editor.replaceChildren(); renderList(); toast(`${j.number} deleted`); });
+    armedClick(del, async () => { await deleteJob(j); if (ctx.job()?.id === j.id) await ctx.setJob(""); open = null; editor.replaceChildren(); renderList(); toast(`${j.number} deleted`); },
+      { title: `Delete job ${j.number}?`, details: [[j.customer?.name, j.device?.model].filter(Boolean).join(" · ")], body: "The job, its notes, test results, photos and files are removed from this computer. This can't be undone.", confirm: "Delete job" });
 
     // Photos and other files: the phone's state when it came in, damage, the receipt signed…
     const files = el("div", { className: "rp-files" });
@@ -85,7 +86,8 @@ export function mount(root, ctx) {
         const open = el("a", { href: url, download: f.name, className: "rp-file", title: `${f.name} · ${fmtSize(f.size)}` },
           f.type.startsWith("image/") ? el("img", { src: url, alt: f.name }) : el("span", { textContent: f.name }));
         const x = el("button", { className: "rp-file-x", type: "button", textContent: "×", title: "Remove", ariaLabel: `Remove ${f.name}` });
-        armedClick(x, async () => { await removeFile(j, f.id); URL.revokeObjectURL(url); drawFiles(); });
+        armedClick(x, async () => { await removeFile(j, f.id); URL.revokeObjectURL(url); drawFiles(); },
+          { title: `Remove “${f.name}” from job ${j.number}?`, body: "The file is deleted from this computer.", confirm: "Remove" });
         return el("div", { className: "rp-file-wrap" }, open, x);
       }), addPhotos, pick);
     }

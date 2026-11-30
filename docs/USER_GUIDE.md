@@ -68,7 +68,7 @@ The dot next to "Andromon" in the sidebar is green while a phone is connected. *
 - **Collapse** (bottom of the sidebar, or Ctrl/⌘ + B) shrinks the sidebar to icons.
 - **Downloads button** (the arrow at the top right) lists what Andromon is downloading or has downloaded: the ReVanced tools, the F-Droid catalogue and apps, the debloat list.
 - A **spinning circle** in the top bar means Andromon is talking to the phone.
-- Buttons that delete or change something important ask twice: the first click turns the button into **Confirm?**, the second click does it.
+- Anything that deletes, removes, uninstalls, sends or changes something for good asks first, in a box that says what will happen. **Cancel**, Esc or a click outside says no; for something destructive the keyboard starts on **Cancel**, so pressing Enter by mistake does nothing. Saving changes to a contact, renaming a file and changing an automation ask too. Switches and new items don't ask: they're easy to undo.
 
 ## 4. Overview
 
@@ -106,7 +106,7 @@ The dot next to "Andromon" in the sidebar is green while a phone is connected. *
 - **New contact** adds one. Tick contacts to **delete** several at once.
 - **Find duplicates** groups contacts that share a phone number, e‑mail address or name. For each group you choose which one to keep; the others' details are merged into it.
 - **Import vCard** / **Export vCard** move contacts in and out as `.vcf` files, photos included. Import can skip contacts that already exist.
-- **Call** dials the number on the phone (click twice to confirm).
+- **Call** dials the number on the phone, after asking.
 
 ### Call log\*
 
@@ -261,7 +261,7 @@ How much of the phone's RAM is in use, and which apps hold it. Everything here w
 
 | Button | What it does |
 |---|---|
-| **Stop** | Force-stops that app, as **Settings › Apps › Force stop** does. Anything unsaved in it is lost. For an app on screen, click twice to confirm. |
+| **Stop** | Force-stops that app, as **Settings › Apps › Force stop** does. Anything unsaved in it is lost. For an app on screen, it asks first. |
 | **Free memory** | Ends the background apps Android would close first. Apps in use are left alone. |
 | **Refresh** | Reads the list again. |
 

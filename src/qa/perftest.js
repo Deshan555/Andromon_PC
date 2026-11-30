@@ -520,7 +520,8 @@ export function mount(root, ctx) {
           textContent: `${diff >= 0 ? "+" : ""}${fmt(diff, k.unit, k.d)}${rel}` });
       } else if (base && base.id === r.id) change = el("span", { className: "muted", textContent: "baseline" });
       const del = el("button", { className: "btn sm danger", type: "button", textContent: "Delete" });
-      ctx.armedClick(del, async () => { runs = runs.filter((x) => x.id !== r.id); if (baselineId === r.id) baselineId = null; store.set(STORE_RUNS, runs); renderHistory(); });
+      ctx.armedClick(del, async () => { runs = runs.filter((x) => x.id !== r.id); if (baselineId === r.id) baselineId = null; store.set(STORE_RUNS, runs); renderHistory(); },
+        { title: "Delete this run?", body: "Its results are removed from the history" + (baselineId === r.id ? ", and it is no longer the baseline." : "."), confirm: "Delete run" });
       const dl = el("button", { className: "btn sm", type: "button", textContent: "Report" });
       dl.onclick = () => ctx.download(new Blob([reportHtml([r])], { type: "text/html" }), `perf-${r.type}-${r.pkg}-${new Date(r.date).toISOString().slice(0, 10)}.html`);
       tb.append(el("tr", {},

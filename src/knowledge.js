@@ -39,14 +39,14 @@ const PAGES = {
   contacts: {
     name: "Contacts",
     intro: "The phone's address book: look up, edit, add, merge and back up contacts.",
-    how: ["Click a name to edit that contact.", "The round buttons beside a number text or call it from the phone; Call needs two clicks.", "Find duplicates groups contacts that share a number, e‑mail or name so you can merge them.", "Export saves everyone as a vCard file; Import adds contacts from one."],
+    how: ["Click a name to edit that contact.", "The round buttons beside a number text or call it from the phone; Call asks first.", "Find duplicates groups contacts that share a number, e‑mail or name so you can merge them.", "Export saves everyone as a vCard file; Import adds contacts from one."],
     tips: ["Tick several contacts to delete or export just those."],
     tour: [["#ctSearch", "Search", "By name, number or e‑mail."], ["#ctNew", "New contact", "Adds a contact on the phone."], ["#ctDups", "Find duplicates", "Shows contacts that look like the same person."], ["#ctRows", "The list", "Click a name to edit; the round buttons text or call the number."]],
   },
   calls: {
     name: "Call log",
     intro: "The phone's call history, and call alerts on this computer.",
-    how: ["Each row is one call: who, when, how long, and whether it was missed.", "The phone button at the end of a row calls that number from the phone (two clicks).", "With call alerts on (Settings › Phone link), an incoming call pops up here with Answer and Decline.", "Export saves the history as CSV; Restore puts a saved history back."],
+    how: ["Each row is one call: who, when, how long, and whether it was missed.", "The phone button at the end of a row calls that number from the phone, after asking.", "With call alerts on (Settings › Phone link), an incoming call pops up here with Answer and Decline.", "Export saves the history as CSV; Restore puts a saved history back."],
     tips: [],
     tour: [["#callAlertCard", "Call alerts", "Whether incoming calls show up on this computer."], ["#callSearch", "Search and filter", "Find calls by name or number, or show only missed ones."], ["#callRows", "The history", "Newest first."]],
   },
@@ -89,7 +89,7 @@ const PAGES = {
   storage: {
     name: "Storage map",
     intro: "See what fills the phone, folder by folder, and free space by deleting what you don't need.",
-    how: ["The top card shows Android's own count: apps, photos, videos, music, downloads and the rest.", "The map shows the phone's storage as boxes sized by what each folder or file takes. Click a folder to go into it; the path above takes you back.", "The lists show the biggest items in the open folder and the biggest files below it. Delete asks for a second click."],
+    how: ["The top card shows Android's own count: apps, photos, videos, music, downloads and the rest.", "The map shows the phone's storage as boxes sized by what each folder or file takes. Click a folder to go into it; the path above takes you back.", "The lists show the biggest items in the open folder and the biggest files below it. Delete asks first."],
     tips: ["Folders that Android and apps need (DCIM, Download, Android…) can't be deleted as a whole: open them and delete what's inside.", "Deleted files are gone: there is no recycle bin on the phone. Back up first if in doubt."],
     tour: [["#storageRoot > .card:first-child", "By kind", "Android's own count of what takes the space."], [".sm-map", "The map", "Bigger box, more space. Click a folder to open it."], [".sm-lists", "Biggest items", "Delete what you don't need."]],
   },
@@ -129,7 +129,7 @@ const PAGES = {
   apps: {
     name: "Apps",
     intro: "Everything installed on the phone: install, back up, uninstall, and look inside.",
-    how: ["Drop an APK (or a set of split APKs) on the box at the top to install it.", "Click an app for its details: version, size, permissions, and its actions.", "Save APK copies an app's installer to this computer.", "Uninstall and Disable ask twice before doing anything."],
+    how: ["Drop an APK (or a set of split APKs) on the box at the top to install it.", "Click an app for its details: version, size, permissions, and its actions.", "Save APK copies an app's installer to this computer.", "Uninstall and Disable ask first, saying what will happen."],
     tips: ["System apps are hidden until you change the filter."],
     tour: [["#apkDrop", "Install", "Drop an APK here, or click to choose one."], ["#appSearch", "Search", "By name or package."], ["#appScope-dd, #appScope", "Which apps", "Yours, system apps, or all."], ["#appRows", "Installed apps", "Click one for details and actions."]],
   },

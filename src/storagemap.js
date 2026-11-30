@@ -4,7 +4,7 @@
 // below the open folder are listed with a delete button.
 //
 // Sizes come from `du` and `find` run as the shell user, which can read all of /sdcard (also
-// Android/data). Nothing is deleted without a second click.
+// Android/data). Nothing is deleted without asking first (./confirm.js).
 
 const ROOT = "/storage/emulated/0";
 const KINDS = [["App", "Apps"], ["App Data", "App data"], ["App Cache", "App caches"], ["Photos", "Photos"], ["Videos", "Videos"],
@@ -150,7 +150,8 @@ export function initStorageMap(ctx) {
           await sh(`rm -rf -- ${shQuote(it.path)}`);
           forget(it.path); toast(`Deleted ${label} (${fmtSize(it.bytes)})`); load();
         } catch (e) { showError(e); }
-      });
+      }, { title: `Delete “${label}” from the phone?`, details: [`${it.path} · ${fmtSize(it.bytes)}`], confirm: "Delete",
+        body: it.dir ? "The folder and everything in it are deleted. Andromon can't bring them back." : "The file is deleted. Andromon can't bring it back." });
       return b;
     };
     const row = (it, sub) => el("div", { className: "sm-row" },

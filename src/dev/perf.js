@@ -211,7 +211,8 @@ export function mount(root, ctx) {
     await sh(`dumpsys battery set level ${n}`); changedBattery = true; await refreshBattery(); toast(`Battery shows ${n}%`);
   });
   resetBatBtn.onclick = act(resetBatBtn, "Resetting…", async () => { await sh("dumpsys battery reset"); changedBattery = false; await refreshBattery(); toast("Battery back to normal"); });
-  armedClick(resetStatsBtn, act(null, "", async () => { await sh("dumpsys batterystats --reset"); toast("Battery stats cleared"); }));
+  armedClick(resetStatsBtn, act(null, "", async () => { await sh("dumpsys batterystats --reset"); toast("Battery stats cleared"); }),
+    { title: "Reset the phone's battery statistics?", body: "Android forgets the battery use it has recorded since the last full charge, here and in the phone's own Battery settings. Counting starts again from now.", confirm: "Reset" });
   saveStatsBtn.onclick = act(saveStatsBtn, "Collecting…", async () => {
     const pkg = needPkg();
     const text = await sh(`dumpsys batterystats --charged ${pkg}`);

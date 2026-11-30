@@ -3,6 +3,7 @@
 // and export stay in app.js; this module gets what it needs through initPeople().
 // Names, numbers and notes come from the phone: they only ever reach the page as text.
 import { findDuplicateGroups, mergeContacts, richestContact, bytesToBase64 } from "./pdata.js";
+import { confirmDialog } from "./confirm.js";
 
 const PHONE_TYPES = ["mobile", "home", "work", "main", "fax", "other"];
 const EMAIL_TYPES = ["home", "work", "mobile", "other"];
@@ -183,6 +184,10 @@ export function initPeople(h) {
       const contact = { name: name.value.trim(), starred: star.checked, phones: phones.values(), emails: emails.values(), org: org.value.trim(), note: note.value.trim(), birthday: bday.value.trim() };
       if (!contact.name && !contact.phones.length && !contact.emails.length) { status.textContent = "Enter a name, a number or an e‑mail address."; return; }
       if (contact.birthday && contact.birthday !== (c?.birthday || "") && !/^(\d{4}|-)-\d{2}-\d{2}$/.test(contact.birthday)) { status.textContent = "Write the birthday as YYYY-MM-DD (for example 1990-04-23)."; return; }
+      // Changing a contact that is already on the phone asks first; adding a new one doesn't.
+      if (!isNew && !(await confirmDialog({ title: `Save changes to ${c.name || "this contact"}?`, confirm: "Save changes", danger: false,
+        details: [contact.name !== (c.name || "") ? `Name: ${c.name || "(none)"} → ${contact.name || "(none)"}` : "", photo === null ? "Photo removed" : photo !== undefined ? "New photo" : ""].filter(Boolean),
+        body: "The contact is changed on the phone" + (c.accountType || c.accountName ? ", and in the account it syncs with (Google, for example)." : ".") }))) return;
       busy(save, true, "Saving…"); d.lock(true);
       try {
         h.needPermission("WRITE_CONTACTS", "write-contacts");
@@ -206,7 +211,8 @@ export function initPeople(h) {
       try { await deleteContacts([c]); d.close(); }
       catch (e) { showError(e); }
       finally { d.lock(false); if (del.isConnected) busy(del, false); }
-    });
+    }, () => ({ title: `Delete ${c.name || "this contact"} from the phone?`, confirm: "Delete",
+      body: "This can't be undone from Andromon." + (c.accountType || c.accountName ? " It syncs with an account (Google, for example), so it is removed from that account too." : "") }));
     name.focus();
   }
 
@@ -335,7 +341,8 @@ export function initPeople(h) {
       } finally { d.lock(false); closeBtn.disabled = false; }
       toast(`Merged ${ok} group${ok === 1 ? "" : "s"}${bad ? ` · ${bad} failed` : ""}`);
       finish();
-    });
+    }, () => ({ title: `Merge ${left().length} groups of duplicates?`, confirm: "Merge all",
+      body: "In each group, the details of all the copies are put into one contact and the other copies are deleted from the phone. This can't be undone from Andromon." }));
     const shown = groups.slice(0, 150);
     listBox.append(...shown.map(card));
     d.body.append(

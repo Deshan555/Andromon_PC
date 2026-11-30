@@ -45,7 +45,8 @@ export function mount(root, ctx) {
     const openReset = el("button", { className: "btn sm", type: "button", textContent: "Open Settings on the phone", disabled: !ctx.getAdb() });
     openReset.onclick = () => sh("am start -a android.settings.SETTINGS").then(() => toast("On the phone: System (or General management) › Reset › Erase all data / Factory data reset"), showError);
     const recovery = el("button", { className: "btn sm danger", type: "button", textContent: "Restart into recovery", disabled: !ctx.getAdb() });
-    armedClick(recovery, () => sh("reboot recovery").then(() => toast("Restarting into recovery. Choose “Wipe data / factory reset” with the volume and power buttons."), showError));
+    armedClick(recovery, () => sh("reboot recovery").then(() => toast("Restarting into recovery. Choose “Wipe data / factory reset” with the volume and power buttons."), showError),
+      { title: "Restart the phone into recovery?", body: "The phone restarts into its recovery menu. Nothing is erased yet: the wipe only happens if you choose “Wipe data / factory reset” there with the volume and power buttons.", confirm: "Restart into recovery" });
 
     // The certificate: filled in once the reset is done.
     const tech = el("input", { className: "rp-in", placeholder: "Technician's name", value: localStorage.getItem("andromon.repair.tech") || "" });

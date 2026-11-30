@@ -530,6 +530,14 @@
   /* ---------- connect over Wi‑Fi ---------- */
   .modal { position: fixed; inset: 0; background: rgba(10,10,12,.45); backdrop-filter: blur(4px); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; overflow: auto; }
   .modal > .card { width: 100%; max-width: 640px; margin: 0; background: var(--surface); }
+  /* The confirmation dialog (src/confirm.js): above everything else, pages' own dialogs and Search included. */
+  .modal.cf-modal { z-index: 90; padding-top: 18vh; }
+  .modal > .cf-card { max-width: 480px; }
+  .cf-card h2 { margin-bottom: 10px; }
+  .cf-body { margin: 0; }
+  .cf-list { margin: 12px 0 0; padding: 10px 14px 10px 30px; max-height: 200px; overflow: auto; border-radius: 16px; background: var(--panel-2); font-size: 13px; overflow-wrap: anywhere; }
+  .cf-list li + li { margin-top: 4px; }
+  .cf-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
   .qrbox { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
   .qrbox img { width: 200px; height: 200px; image-rendering: pixelated; background: #fff; border-radius: 20px; padding: 10px; }
   .qrbox ol { margin: 0; padding-left: 18px; flex: 1; min-width: 220px; }
@@ -656,8 +664,6 @@
   .lk-icon:hover { background: var(--chip); }
   .lk-icon:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
   td.num .lk-call { margin-left: 10px; }
-  .lk-call.armed { background: var(--ink); color: var(--on-ink); box-shadow: none; padding: 0 11px; }
-  .lk-call.armed span { display: inline; }
 
   /* ---------- test automation ---------- */
   .at-grid { display: grid; grid-template-columns: minmax(250px, 34%) 1fr; gap: 16px; align-items: start; }

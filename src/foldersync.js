@@ -201,7 +201,8 @@ export function initFolderSync(ctx) {
         run(loadPairs().find((x) => x.id === p.id));
       };
       const remove = el("button", { className: "btn sm danger", type: "button", textContent: "Remove pair", disabled: !!job });
-      armedClick(remove, async () => { savePairs(loadPairs().filter((x) => x.id !== p.id)); await bfs.forget(kindOf(p)).catch(() => {}); draw(); });
+      armedClick(remove, async () => { savePairs(loadPairs().filter((x) => x.id !== p.id)); await bfs.forget(kindOf(p)).catch(() => {}); draw(); },
+        { title: "Remove this folder pair?", body: "Andromon stops syncing these two folders. No files are deleted, on this computer or on the phone.", confirm: "Remove pair" });
       return el("div", { className: "card fs-pair" }, ...rows, el("div", { className: "toolbar", style: "margin-top:12px;align-items:center" }, go, remove, job && bars.get(p.id) ? bars.get(p.id).node : status));
     }));
     const add = el("button", { className: "btn primary", type: "button", textContent: "Add a folder pair…" });

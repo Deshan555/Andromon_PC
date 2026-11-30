@@ -176,9 +176,9 @@ export function initSettings(ctx) {
     };
     return b;
   };
-  const armed = (text, fn) => {
+  const armed = (text, fn, ask) => {
     const b = btn(text, "danger");
-    armedClick(b, async () => { try { await fn(); } catch (e) { showError(e); } await refresh(); render(); });
+    armedClick(b, async () => { try { await fn(); } catch (e) { showError(e); } await refresh(); render(); }, ask);
     return b;
   };
   const folder = (dir) => el("div", { className: "sub set-path", textContent: dir || "", title: dir || "" });
@@ -490,14 +490,14 @@ export function initSettings(ctx) {
         : [rv.cli ? `Patcher ${rv.cli.version}` : "", rv.patches ? `patches ${rv.patches.version}, fetched ${fmtDate(rv.patches.fetchedAt, true)}` : "patches missing"].filter(Boolean).join(" · ") + size(info?.sizes.revanced);
       rows.push(dlRow("rv", "ReVanced patcher and patches", [source("api.revanced.app", "https://api.revanced.app"), source("github.com/ReVanced", "https://github.com/ReVanced")], state,
         dlAction("rv", have ? "Update" : "Download", () => api.revanced.setup()),
-        have ? armed("Remove", () => api.revanced.clear()) : null));
+        have ? armed("Remove", () => api.revanced.clear(), { title: "Remove the ReVanced patcher and patches?", body: "They are deleted from this computer. Apps you already patched stay as they are. Download them again any time.", confirm: "Remove" }) : null));
     }
     if (api.fdroid) {
       const c = fd?.catalog;
       const state = !fd ? "Checking…" : !c ? "Not downloaded" : `${c.apps.toLocaleString()} apps · fetched ${fmtDate(c.fetchedAt, true)}` + size(info?.sizes.fdroid);
       rows.push(dlRow("fd", "F-Droid app catalogue", [source("f-droid.org", "https://f-droid.org")], state,
         dlAction("fd", c ? "Update" : "Download", async () => { const r = await api.fdroid.update(); if (c && r && r.changed === false) toast("The catalogue is already up to date"); }),
-        c ? armed("Remove", () => api.fdroid.clear()) : null));
+        c ? armed("Remove", () => api.fdroid.clear(), { title: "Remove the F-Droid catalogue?", body: "It is deleted from this computer; the F-Droid page is empty until you download it again. Apps you installed from it stay.", confirm: "Remove" }) : null));
     }
     rows.push(dlRow("uad", "Debloat list", [source("Universal Android Debloater", "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation")],
       uad === undefined ? "Checking…" : !uad ? "Not downloaded" : `${Object.keys(uad.list || {}).length.toLocaleString()} apps described` + (uad.fetchedAt ? ` · fetched ${fmtDate(uad.fetchedAt, true)}` : ""),

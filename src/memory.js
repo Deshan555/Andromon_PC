@@ -146,7 +146,7 @@ export function initMemory(ctx) {
       appIdent(a.pkg, { badges: [el("span", { className: `badge ${BADGE[a.state] || "neutral"}`, textContent: a.state })] }),
       el("div", { className: "mm-bar", title: `${a.procs} process${a.procs === 1 ? "" : "es"}` }, el("i", { style: `width:${Math.max(2, (a.bytes / max) * 100).toFixed(1)}%` })),
       el("span", { className: "mm-size", textContent: fmtSize(a.bytes) }),
-      a.stop ? actionBtn("Stop", "Stopping…", () => stopApp(a), { confirm: a.state === "In use" || a.state === "Visible" })
+      a.stop ? actionBtn("Stop", "Stopping…", () => stopApp(a), { confirm: (a.state === "In use" || a.state === "Visible") && { title: `Stop ${ctx.appLabel?.(a.pkg) || a.pkg}?`, body: "It is on the phone's screen right now. It closes at once, and anything unsaved in it is lost.", confirm: "Stop" } })
         : el("span", { className: "mm-nostop muted small", textContent: "Kept", title: "Android or Andromon needs this app, so it isn't offered here." })));
     listCard.replaceChildren(
       el("div", { className: "toolbar", style: "justify-content:space-between;margin-bottom:8px" },
