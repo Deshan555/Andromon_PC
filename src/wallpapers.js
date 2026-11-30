@@ -61,22 +61,44 @@ export function initWallpapers(ctx) {
   const wallBox = el("div", { className: "card" });
   const extOf = (mime) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[mime] || "png");
 
+  // Reading is harmless to repeat. A call that can't reach the companion (it may still be starting,
+  // or the link to the phone hiccupped) is tried again a moment later, up to three times in all.
+  const UNREACHABLE = /isn't running|closed the connection|didn't start/i;
+  const retry = async (fn) => {
+    for (let i = 0; ; i++) {
+      try { return await fn(); }
+      catch (e) { if (i >= 2 || !UNREACHABLE.test(e?.message || "")) throw e; await new Promise((r) => setTimeout(r, 700 * (i + 1))); }
+    }
+  };
+  const say = (e) => (UNREACHABLE.test(e?.message || "") ? "Couldn't reach the Andromon Companion app on the phone. Click Reload to try again; if it keeps happening, open the app on the phone once." : String(e?.message || e));
+
   async function loadWallpaper() {
     for (const u of wall.urls) URL.revokeObjectURL(u);
     Object.assign(wall, { info: null, home: null, lock: null, error: "", outdated: false, urls: [] });
     drawWallpaper(true);
     try {
-      const st = await ctx.companionState();
-      if (st.state !== "ready" || (st.info?.version || 0) < WALL_COMPANION) { wall.outdated = st.state; return drawWallpaper(); }
-      wall.info = await cc("wallpaper.info");
+      // A companion that is installed but not running (it stops by itself after 15 minutes without
+      // use, and needs a moment after being installed) is started, like the other companion pages do.
+      // Install or Update is offered only when it is really missing or too old.
+      let st = await ctx.companionState();
+      for (let i = 0; i < 2 && st.state === "stopped"; i++) {
+        try { await ctx.ensureCompanion(); } catch (e) { if (!UNREACHABLE.test(e?.message || "")) throw e; } // e.g. the PC link was stopped on the phone
+        st = await ctx.companionState();
+      }
+      if (st.state === "missing" || st.state === "outdated" || (st.state === "ready" && (st.info?.version || 0) < WALL_COMPANION)) {
+        wall.outdated = st.state === "missing" ? "missing" : "outdated"; return drawWallpaper();
+      }
+      // Still "stopped" here usually means only the check didn't get through: the calls below start
+      // the companion themselves and are tried again, so go on.
+      wall.info = await retry(() => cc("wallpaper.info"));
       for (const which of ["home", "lock"]) {
         try {
-          const r = await cc("wallpaper.get", { which });
+          const r = await retry(() => cc("wallpaper.get", { which }));
           if (r.data) { const blob = b64ToBlob(r.data, r.mime); const url = URL.createObjectURL(blob); wall.urls.push(url); wall[which] = { ...r, blob, url }; delete wall[which].data; }
           else wall[which] = r;
-        } catch (e) { wall.error = String(e?.message || e); }
+        } catch (e) { wall.error = say(e); }
       }
-    } catch (e) { wall.error = /Unknown method/.test(e?.message) ? "" : String(e?.message || e); if (/Unknown method/.test(e?.message)) wall.outdated = "outdated"; }
+    } catch (e) { wall.error = /Unknown method/.test(e?.message) ? "" : say(e); if (/Unknown method/.test(e?.message)) wall.outdated = "outdated"; }
     drawWallpaper();
   }
 
