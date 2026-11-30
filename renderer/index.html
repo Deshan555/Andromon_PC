@@ -753,6 +753,45 @@
   .app[data-view="notifs"] { --page: var(--bg); }
   .nbadge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--magenta); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
   nav button.active .nbadge { background: var(--nav-active); color: var(--nav-active-bg); }
+  /* ---------- Notifications page: tools, app chips, groups (src/app.js › renderNotifs) ---------- */
+  .nt-top { display: grid; gap: 12px; }
+  .nt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .nt-search { flex: 1 1 240px; max-width: 420px; }
+  #ntBar .fx-search-in, #ntBar .fx-search-in:focus { border: 0; padding: 0; background: none; box-shadow: none; outline: none; border-radius: 0; }
+  .ntg-list .ncard .nh { font-size: 12px; }
+  .ntg-list .ncard .nh .nt { font-size: 14px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ntg-list .ncard .nb { margin-top: 4px; }
+  .nt-gap { flex: 1; }
+  .nt-apps { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+  .nt-apps[hidden] { display: none; }
+  .nt-chip { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 6px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--border); }
+  .nt-chip img, .nt-chip .ph { width: 22px; height: 22px; border-radius: 7px; background: var(--chip); flex: none; }
+  .nt-chip > svg { width: 16px; height: 16px; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nt-chip > svg:last-child:not(:first-child) { width: 13px; height: 13px; margin: 0; opacity: .7; }
+  .nt-chip b { font-weight: 500; font-size: 11.5px; padding: 0 6px; border-radius: 999px; background: var(--chip); }
+  .nt-chip:hover { filter: brightness(.97); }
+  .nt-chip.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  .nt-chip.on b { background: rgba(127,127,127,.35); }
+  .nt-chip.muted:not(.on) { color: var(--muted); }
+  .nt-sum { margin-top: -2px; }
+  .nt-sum:empty { display: none; }
+  .ntgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+  .ntg { margin: 0; padding: 14px 14px 10px; }
+  .ntg.muted .ntg-head b { color: var(--muted); }
+  .ntg-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 10px; }
+  .ntg-head img, .ntg-head .ph { width: 28px; height: 28px; border-radius: 9px; background: var(--chip); flex: none; }
+  .ntg-head b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ntg-list { display: grid; gap: 8px; }
+  .ntg-list .ncard { background: var(--panel-2); border-radius: 18px; padding: 10px 12px 12px; }
+  .nt-day { grid-column: 1 / -1; margin: 6px 4px -2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .nt-day:first-child { margin-top: 0; }
+  .ncard .nh .nib, .ntg-head .nib { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; flex: none; }
+  .ncard .nh .nib svg, .ntg-head .nib svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ncard .nh .nib:hover, .ntg-head .nib:hover { background: var(--chip); color: var(--text); }
+  .ncard .nh .nib.on, .ntg-head .nib.on { color: var(--warn-ink); }
+  .ncard .nh .nib { opacity: 0; transition: opacity .12s; }
+  .ncard:hover .nh .nib, .ncard:focus-within .nh .nib, .ncard .nh .nib.on, .popstack .ncard .nh .nib { opacity: 1; }
+  .ncard .nwhen { white-space: nowrap; }
   .ntlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; align-items: start; }
   .ncard { background: var(--card); border-radius: 24px; padding: 14px 16px 16px; min-width: 0; }
   .ncard .nh { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
@@ -2078,13 +2117,19 @@
     <section data-panel="notifs" hidden>
       <div class="card" id="ntGate" hidden></div>
       <div class="card" id="ntCard"></div>
-      <div class="toolbar" id="ntBar" hidden>
-        <input type="search" id="ntSearch" placeholder="Search notifications…">
-        <select id="ntApp" title="App"><option value="">All apps</option></select>
-        <button class="btn sm" id="ntReload" type="button">Reload</button>
-        <button class="btn sm danger" id="ntClear" type="button">Clear all</button>
+      <!-- The list's tools: search, kind, grouping, pop-ups, and the apps as chips (src/app.js › renderNotifs) -->
+      <div class="card nt-top" id="ntBar" hidden>
+        <div class="nt-row">
+          <label class="fx-search nt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" id="ntSearch" class="fx-search-in" placeholder="Search notifications…" aria-label="Search notifications"></label>
+          <div class="seg" id="ntKind" role="radiogroup" aria-label="Show"><button type="button" data-k="" class="on">All</button><button type="button" data-k="chat">Conversations</button><button type="button" data-k="other">Other</button></div>
+          <span class="nt-gap"></span>
+          <div class="fx-group" role="group" aria-label="Notification tools" id="ntTools"></div>
+          <button class="btn sm danger" id="ntClear" type="button">Clear all</button>
+        </div>
+        <div class="nt-apps" id="ntApps" role="radiogroup" aria-label="App"></div>
+        <div class="nt-sum muted small" id="ntSum"></div>
       </div>
-      <div class="ntlist" id="ntList"></div>
+      <div id="ntList"></div>
     </section>
 
     <!-- CONTROLS -->

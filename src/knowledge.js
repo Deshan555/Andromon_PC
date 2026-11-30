@@ -55,8 +55,8 @@ const PAGES = {
     name: "Notifications",
     intro: "The phone's notifications on this computer: read them, answer, or dismiss them.",
     how: ["Switch it on in Settings › Notifications. The companion app then gets Android's “Notification access”.", "New notifications appear here and, if you like, as pop-ups.", "A notification that can be answered shows a reply box and your quick replies.", "Dismissing one here dismisses it on the phone too."],
-    tips: ["Mute an app to keep it in the list without pop-ups."],
-    tour: [["#ntCard", "Status", "Whether notifications are coming through, and what to do if not."], ["#ntSearch", "Search", "Filter the list by text or by app."], ["#ntList", "The notifications", "Newest first, with their buttons."]],
+    tips: ["Mute an app (the bell on its group or card) to keep it in the list without pop-ups.", "Group by app (the layers button) shows one card per app, with Clear for that app; off, they're listed by day.", "Conversations shows only chats you can answer; Other shows the rest.", "The copy button on a card copies its text to this computer."],
+    tour: [["#ntCard", "Status", "Whether notifications are coming through, and what to do if not."], ["#ntBar .nt-row", "Search and tools", "Search, chats or the rest, group by app, pop-ups on or off, reload, settings, Clear all."], ["#ntApps", "Apps", "Show one app's notifications. A crossed-out bell means it's muted."], ["#ntList", "The notifications", "Newest first, with their buttons."]],
   },
   files: {
     name: "Files",

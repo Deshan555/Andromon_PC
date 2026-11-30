@@ -2880,22 +2880,111 @@ function appIcon(pkg) {
   return entry.promise;
 }
 
+// ---- the Notifications page: tools, app chips, and the list grouped by app or by day ----
+const ntView = { app: "", kind: "", group: lsGet("andromon.notifGroup", true) };
+const isChat = (n) => !!(n.messages?.length || n.actions?.some((a) => a.reply));
+/** "now", "5 min", "14:05" today, "Yesterday 09:12", or the date. */
+function notifWhen(t) {
+  const d = Date.now() - t;
+  if (d < 60_000) return "now";
+  if (d < 3_600_000) return `${Math.floor(d / 60_000)} min`;
+  const day = (x) => new Date(x).toDateString(), time = new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (day(t) === day(Date.now())) return time;
+  if (day(t) === day(Date.now() - 86_400_000)) return `Yesterday ${time}`;
+  return fmtDate(t, true);
+}
+const ntIconBtn = (name, title, fn, cls = "") => {
+  const b = el("button", { type: "button", className: "nib" + (cls ? " " + cls : "") }, icon(name));
+  tipFor(b, title);
+  b.onclick = (e) => { e.stopPropagation(); Promise.resolve(fn(b)).catch(showError); };
+  return b;
+};
+const toggleMute = (pkg) => {
+  notifs.muted.has(pkg) ? notifs.muted.delete(pkg) : notifs.muted.add(pkg);
+  lsSet("andromon.notifMuted", [...notifs.muted]); renderNotifs(); renderNotifCard();
+  toast(notifs.muted.has(pkg) ? `No more pop-ups from ${notifs.icons.get(pkg)?.app || "this app"}` : "Pop-ups back on");
+};
+async function dismissMany(list, what) {
+  const keys = list.filter((n) => n.clearable).map((n) => n.key);
+  if (!keys.length) return toast("These can't be cleared (ongoing ones, like music or calls)");
+  if (keys.length > 1 && !(await confirmDialog({ title: `Clear ${nThings(keys.length, "notification")}${what ? ` from ${what}` : ""}?`, body: "They are dismissed on the phone too. Ongoing ones (music players, calls) stay.", confirm: "Clear", danger: true }))) return;
+  await cc("notif.dismiss", { keys });
+  toast(`Cleared ${nThings(keys.length, "notification")} on the phone`);
+}
+// The tools: group by app, pop-ups, reload, settings (built once).
+const ntTools = {
+  group: ntIconBtn("layers", "Group by app: or show them by day", () => { ntView.group = !ntView.group; lsSet("andromon.notifGroup", ntView.group); renderNotifs(); }),
+  pops: ntIconBtn("bell", "Pop-ups", () => { notifs.popups = !notifs.popups; lsSet("andromon.notifPopups", notifs.popups); renderNotifs(); toast(notifs.popups ? "Pop-ups on" : "Pop-ups off: notifications still arrive here"); }),
+  reload: ntIconBtn("refresh-cw", "Reload: read the phone's notifications again", () => loadNotifList()),
+  settings: ntIconBtn("sliders-horizontal", "Settings: pop-ups, muted apps and quick replies", () => show("settings/notifications")),
+};
+for (const b of Object.values(ntTools)) b.className = "fx-gb";
+$("ntTools").replaceChildren(ntTools.group, ntTools.pops, ntTools.reload, ntTools.settings);
+function paintNtTools() {
+  ntTools.group.classList.toggle("on", ntView.group); ntTools.group.setAttribute("aria-pressed", String(ntView.group));
+  ntTools.pops.replaceChildren(icon(notifs.popups ? "bell" : "bell-off"));
+  tipFor(ntTools.pops, notifs.popups ? "Pop-ups: on. Click to stop them; notifications still arrive here" : "Pop-ups: off. Click to show new notifications in a corner of the screen");
+  ntTools.pops.classList.toggle("on", notifs.popups);
+  for (const b of $("ntKind").children) { const on = b.dataset.k === ntView.kind; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
+}
+function appChip(pkg, label, count, on) {
+  const img = el("span", { className: "ph" });
+  if (pkg) appIcon(pkg).then((e) => { if (e.url) img.replaceWith(el("img", { src: e.url, alt: "" })); });
+  const c = el("button", { type: "button", className: "nt-chip" + (on ? " on" : "") + (pkg && notifs.muted.has(pkg) ? " muted" : ""), role: "radio" },
+    pkg ? img : icon("layers"), el("span", { textContent: label }), el("b", { textContent: String(count) }), pkg && notifs.muted.has(pkg) ? icon("bell-off") : "");
+  c.setAttribute("aria-checked", String(on));
+  if (pkg && notifs.muted.has(pkg)) c.title = "Muted: no pop-ups from this app";
+  c.onclick = () => { ntView.app = on && pkg ? "" : pkg; renderNotifs(); };
+  return c;
+}
+
 function renderNotifs() {
   const list = $("ntList"); if (!list) return;
   if (!adb || !notifs.on || !notifs.status?.access) { list.replaceChildren(); $("ntBar").hidden = true; return; }
   $("ntBar").hidden = false;
-  const q = $("ntSearch").value.trim().toLowerCase(), appSel = $("ntApp").value;
+  paintNtTools();
+  const q = $("ntSearch").value.trim().toLowerCase();
   const all = [...notifs.items.values()].sort((a, b) => b.time - a.time);
   const apps = [...new Map(all.map((n) => [n.pkg, n.app])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  $("ntApp").replaceChildren(el("option", { value: "", textContent: `All apps (${all.length})` }),
-    ...apps.map(([pkg, app]) => el("option", { value: pkg, textContent: `${app} (${all.filter((n) => n.pkg === pkg).length})`, selected: pkg === appSel })));
-  const shown = all.filter((n) => (!appSel || n.pkg === appSel) &&
-    (!q || [n.app, n.title, n.text, ...(n.messages || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)));
-  list.replaceChildren(...(shown.length ? shown.map((n) => notifCard(n, false)) : [el("div", { className: "card empty", textContent: all.length ? "Nothing matches." : "No notifications on the phone." })]));
+  if (ntView.app && !apps.some(([p]) => p === ntView.app)) ntView.app = "";
+  $("ntApps").replaceChildren(appChip("", "All apps", all.length, !ntView.app), ...apps.map(([pkg, app]) => appChip(pkg, app, all.filter((n) => n.pkg === pkg).length, ntView.app === pkg)));
+  $("ntApps").hidden = apps.length < 2;
+  const shown = all.filter((n) => (!ntView.app || n.pkg === ntView.app) && (!ntView.kind || (ntView.kind === "chat") === isChat(n)) &&
+    (!q || [n.app, n.title, n.text, ...(n.lines || []), ...(n.messages || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)));
+  const muted = apps.filter(([p]) => notifs.muted.has(p)).length;
+  $("ntSum").textContent = !all.length ? "" : [`${nThings(shown.length, "notification")}${shown.length !== all.length ? ` of ${all.length}` : ""}`, `from ${nThings(new Set(shown.map((n) => n.pkg)).size, "app")}`, muted ? `${muted} muted` : "", notifs.popups ? "" : "pop-ups off"].filter(Boolean).join(" · ");
+  if (!shown.length) {
+    list.className = "ntlist";
+    list.replaceChildren(el("div", { className: "card empty", textContent: all.length ? "Nothing matches." : "No notifications on the phone. New ones appear here as they arrive." }));
+    return;
+  }
+  if (ntView.group) {
+    // One card per app, newest app first, its notifications under it.
+    const groups = new Map();
+    for (const n of shown) { if (!groups.has(n.pkg)) groups.set(n.pkg, []); groups.get(n.pkg).push(n); }
+    list.className = "ntgroups";
+    list.replaceChildren(...[...groups].map(([pkg, items]) => {
+      const img = el("span", { className: "ph" });
+      appIcon(pkg).then((e) => { if (e.url) img.replaceWith(el("img", { src: e.url, alt: "" })); });
+      const isMuted = notifs.muted.has(pkg);
+      const head = el("div", { className: "ntg-head" }, img, el("b", { textContent: items[0].app }), el("span", { className: "muted small", textContent: `${items.length} · ${notifWhen(items[0].time)}` }), el("span", { className: "nt-gap" }),
+        ntIconBtn(isMuted ? "bell-off" : "bell", isMuted ? `Unmute ${items[0].app}: show its pop-ups again` : `Mute ${items[0].app}: no pop-ups from it; its notifications still arrive here`, () => toggleMute(pkg), isMuted ? "on" : ""),
+        items.some((n) => n.clearable) ? ntIconBtn("trash-2", `Clear ${items[0].app}'s notifications on the phone`, () => dismissMany(items, items[0].app)) : "");
+      return el("section", { className: "card ntg" + (isMuted ? " muted" : "") }, head, el("div", { className: "ntg-list" }, ...items.map((n) => notifCard(n, false, true))));
+    }));
+  } else {
+    // By day: Today, Yesterday, Earlier.
+    const day = (t) => { const d = new Date(t).toDateString(); return d === new Date().toDateString() ? "Today" : d === new Date(Date.now() - 86_400_000).toDateString() ? "Yesterday" : "Earlier"; };
+    const parts = [];
+    let last = "";
+    for (const n of shown) { const d = day(n.time); if (d !== last) { parts.push(el("h3", { className: "nt-day", textContent: d })); last = d; } parts.push(notifCard(n, false)); }
+    list.className = "ntlist";
+    list.replaceChildren(...parts);
+  }
 }
 $("ntSearch").addEventListener("input", renderNotifs);
-$("ntApp").addEventListener("change", renderNotifs);
-$("ntReload").addEventListener("click", () => loadNotifList());
+$("ntSearch").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("ntSearch").value) { e.stopPropagation(); $("ntSearch").value = ""; renderNotifs(); } });
+$("ntKind").addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (!b) return; ntView.kind = b.dataset.k; renderNotifs(); });
 armedClick($("ntClear"), async () => {
   const keys = [...notifs.items.values()].filter((n) => n.clearable).map((n) => n.key);
   if (!keys.length) return;
@@ -2906,26 +2995,21 @@ armedClick($("ntClear"), async () => {
   return { title: `Clear ${nThings(n, "notification")}?`, body: "They are dismissed on the phone too. Notifications that can't be cleared (music players, ongoing calls) stay.", confirm: "Clear all" };
 });
 
-function notifCard(n, popup) {
-  const icon = el("span", { className: "ph" });
-  appIcon(n.pkg).then((e) => { if (e.url) icon.replaceWith(el("img", { src: e.url, alt: "" })); });
-  const head = el("div", { className: "nh" }, icon, el("span", { className: "an", textContent: n.app }),
-    el("span", { textContent: `· ${fmtDate(n.time)}` }), el("span", { className: "sp" }));
+function notifCard(n, popup, inGroup = false) {
+  const icon_ = el("span", { className: "ph" });
+  appIcon(n.pkg).then((e) => { if (e.url) icon_.replaceWith(el("img", { src: e.url, alt: "" })); });
+  // In a group the app is in the group's heading, so the card starts with the time.
+  // (and its title, so title, time and buttons share one line).
+  const head = el("div", { className: "nh" }, ...(inGroup ? (n.title ? [el("span", { className: "nt", textContent: n.title })] : []) : [icon_, el("span", { className: "an", textContent: n.app }), el("span", { textContent: "·" })]),
+    el("span", { className: "nwhen", textContent: popup ? fmtDate(n.time) : notifWhen(n.time), title: new Date(n.time).toLocaleString() }), el("span", { className: "sp" }));
   if (!popup) {
-    const mute = el("button", { type: "button", textContent: notifs.muted.has(n.pkg) ? "Unmute" : "Mute", title: `Pop-ups from ${n.app}` });
-    mute.onclick = () => {
-      notifs.muted.has(n.pkg) ? notifs.muted.delete(n.pkg) : notifs.muted.add(n.pkg);
-      lsSet("andromon.notifMuted", [...notifs.muted]); renderNotifs(); renderNotifCard();
-    };
-    head.append(mute);
+    const text = [n.title, ...(n.messages?.length ? n.messages.map((m) => `${m.me ? "You" : m.sender || ""}${m.me || m.sender ? ": " : ""}${m.text}`) : n.lines?.length ? n.lines : [n.text])].filter(Boolean).join("\n");
+    head.append(ntIconBtn("copy", "Copy the text", () => navigator.clipboard.writeText(text).then(() => toast("Copied"))));
+    if (!inGroup) head.append(ntIconBtn(notifs.muted.has(n.pkg) ? "bell-off" : "bell", notifs.muted.has(n.pkg) ? `Unmute ${n.app}: show its pop-ups again` : `Mute ${n.app}: no pop-ups from it`, () => toggleMute(n.pkg), notifs.muted.has(n.pkg) ? "on" : ""));
   }
-  if (n.clearable || popup) {
-    const x = el("button", { type: "button", textContent: "✕", title: popup ? "Close" : "Dismiss on the phone" });
-    x.onclick = () => popup ? closeNotifToast(n.key) : cc("notif.dismiss", { keys: [n.key] }).catch(showError);
-    head.append(x);
-  }
+  if (n.clearable || popup) head.append(ntIconBtn("x", popup ? "Close" : "Dismiss on the phone", () => (popup ? closeNotifToast(n.key) : cc("notif.dismiss", { keys: [n.key] }))));
   const body = el("div", { style: "min-width:0;flex:1" });
-  if (n.title) body.append(el("div", { className: "nt", textContent: n.title }));
+  if (n.title && !inGroup) body.append(el("div", { className: "nt", textContent: n.title }));
   if (n.messages?.length) {
     const msgs = n.messages.slice(popup ? -3 : -6);
     body.append(el("div", { className: "msgs" }, ...msgs.map((m) => el("div", { className: m.me ? "me" : "" },
