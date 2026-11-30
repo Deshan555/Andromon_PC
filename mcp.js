@@ -17,7 +17,7 @@ const BODY_MAX = 2 * 1024 * 1024;
 const CALL_TIMEOUT = 5 * 60_000; // a tool can wait for the person to answer a confirmation
 const LIST_TIMEOUT = 15_000;
 
-function setupMcp(handle, { readSettings, writeSettings, getWindow, version }) {
+function setupMcp(handle, { readSettings, writeSettings, getWindow, version, reveal }) {
   let server = null;
   let running = { port: 0, error: "" };
   const sessions = new Map(); // Mcp-Session-Id → { client, version, seen }
@@ -181,7 +181,8 @@ function setupMcp(handle, { readSettings, writeSettings, getWindow, version }) {
   handle("mcp:focus", () => {
     const w = getWindow(); if (!w || w.isDestroyed()) return false;
     if (w.isMinimized()) w.restore();
-    w.show(); w.focus(); w.flashFrame?.(true); setTimeout(() => { if (!w.isDestroyed()) w.flashFrame?.(false); }, 3000);
+    if (reveal) reveal(); else { w.show(); w.focus(); } // also out of the menu bar / tray (tray.js)
+    w.flashFrame?.(true); setTimeout(() => { if (!w.isDestroyed()) w.flashFrame?.(false); }, 3000);
     return true;
   });
 

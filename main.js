@@ -21,6 +21,7 @@ const { setupUpdater } = require("./updater.js");
 const { setupRequirements } = require("./requirements.js");
 const { setupRecovery } = require("./recovery.js");
 const { setupMcp } = require("./mcp.js");
+const { setupTray } = require("./tray.js");
 const { setupOllama } = require("./ollama.js");
 
 const RENDERER_DIR = path.join(__dirname, "renderer");
@@ -281,7 +282,9 @@ function createWindow() {
   // The splash (if it is up) follows the main window's loading, and makes way once it can be shown.
   win.webContents.once("did-start-loading", () => splashStep(0.4, "Loading the interface…"));
   win.webContents.once("dom-ready", () => splashStep(0.75, "Setting up…"));
-  win.once("ready-to-show", () => closeSplash(() => win.show()));
+  win.once("ready-to-show", () => closeSplash(() => { if (!startHidden) win.show(); }));
+  // The close button hides the window while Andromon keeps running in the tray (tray.js), unless that's off.
+  win.on("close", (e) => trayCtl?.onClose(e, win));
   win.webContents.once("did-fail-load", () => closeSplash(() => { if (!win.isDestroyed()) win.show(); }));
 
   // Keep navigation inside the app; open external links in the system browser.
@@ -332,7 +335,8 @@ function setupWifi() {
   wifi = new LocalSend({
     userData: app.getPath("userData"),
     saveDir: readSettings().wifiSaveDir || defaultSaveDir(),
-    emit: (ev) => mainWindow?.webContents.send("wifi:event", ev),
+    // A phone asking to send files needs a yes in the window: bring it back if it's hidden in the tray.
+    emit: (ev) => { mainWindow?.webContents.send("wifi:event", ev); if (ev.type === "incoming") trayCtl?.show(); },
   });
   // Only our own UI (app://andromon) may drive the network service.
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
@@ -362,7 +366,8 @@ function setupWifi() {
   setupUpdater(handle, { readSettings, writeSettings, getWindow: () => mainWindow }); // update check (Settings › About)
   setupRequirements(handle, { findJava: revanced.findJava, adbCandidates, minJava: revanced.minJava, readSettings, writeSettings, getWindow: () => mainWindow }); // Settings › This computer
   setupRecovery(handle, { userData: app.getPath("userData"), getWindow: () => mainWindow }); // SD card recovery page (PhotoRec)
-  mcp = setupMcp(handle, { readSettings, writeSettings, getWindow: () => mainWindow, version: app.getVersion() }); // Settings › AI access (MCP server)
+  mcp = setupMcp(handle, { readSettings, writeSettings, getWindow: () => mainWindow, version: app.getVersion(), reveal: () => trayCtl?.show() }); // Settings › AI access (MCP server)
+  trayCtl = setupTray(handle, { readSettings, writeSettings, getWindow: () => mainWindow, iconDir: path.join(__dirname, "renderer", "img", "tray") }); // menu bar / tray icon
   ollama = setupOllama(handle); // Ask your phone
   const method = (m) => (["auto", "lan", "direct"].includes(m) ? m : readSettings().wifiMethod || "auto");
   handle("wifi:status", () => ({ ...wifi.status(), method: method() }));
@@ -405,7 +410,10 @@ function setupWifi() {
 // Only loopback, only our own UI, at most MAX_LINKS connections at a time.
 let inspector = null; // App testing › API calls proxy (inspector.js)
 let mcp = null; // Settings › AI access: the MCP server (mcp.js)
+let trayCtl = null; // the menu bar / tray icon, and running in the background (tray.js)
 let ollama = null; // Ask your phone: the bridge to Ollama (ollama.js)
+// Started with the computer (Settings › Running in the background): open hidden, only the tray icon.
+let startHidden = false;
 let revanced = null; // ReVanced page: the patcher process (revanced.js)
 let fdroid = null; // F-Droid page: catalogue and app downloads (fdroid.js)
 let devnetStopAll = () => {};
@@ -807,18 +815,28 @@ async function guardAdb(wc, on, serial) {
   return { on: true, ...(await releaseAdb(serial)) };
 }
 
+// The installed app runs once: opening it again shows the window of the one already running (it may be
+// hidden in the tray). Not for development runs, so they can sit next to the installed app.
+const singleInstance = !app.isPackaged || app.requestSingleInstanceLock();
+if (!singleInstance) app.quit();
+else app.on("second-instance", () => trayCtl?.show());
+
 app.whenReady().then(async () => {
+  if (!singleInstance) return;
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+  startHidden = (readSettings().background?.keep !== false) && (process.argv.includes("--hidden") || !!app.getLoginItemSettings().wasOpenedAsHidden);
   if (process.platform === "win32") app.setAppUserModelId("dev.andromon.app"); // needed for notifications
   serveRenderer();
-  showSplash();
+  if (!startHidden) showSplash();
   await migrateLegacyWebData(); // once, after an update from Droid Desk
   allowWebUsb();
   setupWifi();
   splashStep(0.25, "Getting ready…");
   createWindow();
+  trayCtl.create();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    else trayCtl?.show(); // the Dock icon brings back a window hidden in the menu bar
   });
 });
 

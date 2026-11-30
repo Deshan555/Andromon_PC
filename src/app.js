@@ -5122,6 +5122,7 @@ const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi }) : null;
     assistant.onChange((on) => { b.hidden = !on; });
   } else if (b) b.hidden = true;
 }
+let searchUi = null; // Search everything (set up below), for the tray menu
 settingsUi = initSettings({
   mcp: mcpUi, assistant,
   privacyBlur, feedback,
@@ -5238,6 +5239,29 @@ automations = initAutomations({
     btn.title = `Search everything (${keys}): pages, settings, apps, contacts, messages and files`;
     btn.setAttribute("aria-keyshortcuts", /Mac/.test(navigator.platform) ? "Meta+K" : "Control+K");
     btn.addEventListener("click", () => search.open());
+  }
+  searchUi = search;
+}
+
+// ---------- the menu bar / tray icon (see ../tray.js): what its menu shows, and what is picked in it ----------
+{
+  const trayApi = globalThis.andromon?.tray;
+  if (trayApi) {
+    let phoneOf = null, phoneName = "";
+    const push = async () => {
+      if (!adb) { phoneOf = null; phoneName = ""; }
+      else if (phoneOf !== adb) { phoneOf = adb; phoneName = (await sh("getprop ro.product.model").catch(() => "")).trim() || adb.serial; }
+      trayApi.status({ phone: phoneName, rules: automations?.activeCount() || 0, mcp: !!mcpUi?.status()?.running, mcpAvailable: !!mcpUi, assistant: !!assistant?.isOn() }).catch(() => {});
+    };
+    push(); setInterval(() => push().catch(() => {}), 5000);
+    assistant?.onChange(() => push());
+    trayApi.onAction((a) => {
+      if (a === "search") searchUi?.open();
+      else if (a === "assistant") { if (assistant?.isOn()) assistant.open(); else show("settings/ai"); }
+      else if (a === "automations") show("automations");
+      else if (a === "settings") show("settings");
+      else if (a === "toggle-mcp") globalThis.andromon.mcp.setEnabled(!mcpUi?.status()?.running).then((st) => { toast(st.running ? "AI access is on" : "AI access is off"); push(); }).catch(showError);
+    });
   }
 }
 

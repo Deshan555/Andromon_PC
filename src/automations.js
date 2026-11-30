@@ -604,6 +604,8 @@ export function initAutomations(ctx) {
       const list = active("notification").filter((r) => (!r.trigger.app || r.trigger.app === n.pkg) && (!r.trigger.contains || text.includes(r.trigger.contains.toLowerCase())));
       if (list.length) runList(list, { pkg: n.pkg, title: n.title || "", text: n.messages?.at(-1)?.text || n.text || "" }).catch(console.warn);
     },
+    // How many rules are switched on (the tray menu says so).
+    activeCount: () => rules.filter((r) => r.on && r.actions.length).length,
     // Is there a rule, switched on, with this action? (The Backup and Shizuku pages say so.)
     uses: (type) => rules.some((r) => r.on && r.actions.some((a) => a.type === type)),
     // Search everything (./search.js): start a new rule.

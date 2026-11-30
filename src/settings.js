@@ -31,6 +31,7 @@ const ICONS = {
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
   feedback: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M12 7v4"/><path d="M12 15h.01"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
   bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
@@ -311,6 +312,18 @@ export function initSettings(ctx) {
     return card("Ask your phone", ...rows);
   }
 
+  // ---------- running in the background: the menu bar / tray icon (../tray.js) ----------
+  let bg = { keep: true, openAtLogin: false, canLogin: false, platform: "" };
+  api.tray?.settings().then((s) => { bg = s; }).catch(() => {});
+  function backgroundPage() {
+    const where = bg.platform === "darwin" ? "its icon in the menu bar" : "its icon in the system tray (near the clock)";
+    return [card(null,
+      row("Keep running when the window is closed", `Automations, AI access, call alerts and phone notifications keep working. Open Andromon again, or quit it, from ${where}`,
+        makeSwitch(bg.keep, async (on) => { bg.keep = await api.tray.setKeep(on); return bg.keep; })),
+      row("Start with this computer", bg.canLogin ? "Andromon opens hidden, with only its icon, when you log in" : bg.platform === "linux" ? "On Linux, add Andromon to your desktop's startup applications" : "Only the installed Andromon can start with the computer",
+        (() => { const s = makeSwitch(bg.openAtLogin, async (on) => { bg.openAtLogin = await api.tray.setOpenAtLogin(on); return bg.openAtLogin; }); s.disabled = !bg.canLogin; return s; })()))];
+  }
+
   function accessibilityPage() {
     const sw = (k, on = "on", off = "off") => makeSwitch(a11y(k) === on, (v) => { setA11y(k, v ? on : off); return v; });
     const mod = /Mac/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -582,6 +595,8 @@ export function initSettings(ctx) {
     { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme and the sidebar", icon: () => svg(ICONS.moon), build: appearancePage },
     { group: "This app", id: "accessibility", title: "Accessibility", sub: "Text size, zoom, contrast, motion and blur", icon: () => svg(ICONS.accessibility), build: accessibilityPage,
       status: () => (a11yChanged() ? ["Changed", ""] : null) },
+    { group: "This app", id: "background", title: "Running in the background", sub: "The menu bar icon, the close button, and starting with the computer", icon: () => svg(ICONS.power), build: backgroundPage, when: () => !!api.tray,
+      status: () => (bg.keep ? null : ["Off", ""]) },
     { group: "This app", id: "saving", title: "Saving files", sub: "Where screenshots, recordings and exports go", icon: () => svg(ICONS.folder), build: savingPage, when: () => !!api.app },
     { group: "Phone", id: "phone", title: "Phone link", sub: "Connecting, clipboard, call alerts and the photo folder", icon: borrow("#connectBtn svg", ICONS.monitor), build: phonePage },
     { group: "Phone", id: "notifications", title: "Notifications", sub: "Pop-ups, muted apps and quick replies", icon: borrow('#nav [data-view="notifs"] svg', ICONS.info), build: notificationsPage,

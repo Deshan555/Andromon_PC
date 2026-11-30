@@ -27,6 +27,16 @@ contextBridge.exposeInMainWorld("andromon", {
     onRequest: (cb) => { ipcRenderer.on("mcp:request", (_e, req) => cb(req)); },
     onStatus: (cb) => { ipcRenderer.on("mcp:status", (_e, st) => cb(st)); },
   },
+  // The menu bar / tray icon (tray.js): status(s) updates its menu ({phone, rules, mcp, mcpAvailable});
+  // onAction(cb) gets what was picked in it ("search", "assistant", "automations", "settings", "toggle-mcp").
+  // Settings › Running in the background: settings() → {keep, openAtLogin, platform}.
+  tray: {
+    status: (s) => call("tray:status", s),
+    settings: () => call("tray:settings"),
+    setKeep: (on) => call("tray:setKeep", !!on),
+    setOpenAtLogin: (on) => call("tray:setOpenAtLogin", !!on),
+    onAction: (cb) => { ipcRenderer.on("tray:action", (_e, a) => cb(String(a))); },
+  },
   // Ask your phone (src/assistant.js): Ollama on this computer, through ollama.js.
   // chat(id, base, body) resolves when the answer is complete; its pieces arrive through onChunk(cb(id, piece)).
   ollama: {
