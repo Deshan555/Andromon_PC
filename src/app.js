@@ -3893,7 +3893,7 @@ function renderDebloat() {
       el("td", {}, el("span", { className: `badge safety-${r.safety.toLowerCase()}`, textContent: r.safety, title: SAFETY[r.safety].hint })),
       el("td", { className: "small" + (r.status === "installed" ? " muted" : ""), textContent: STATUS_LABEL[r.status] }));
   });
-  if (rows.length > 600) trs.push(el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: `Showing the first 600 of ${rows.length}. Search to narrow it down.` })));
+  if (rows.length > 600) trs.push(el("tr", {}, el("td", { colSpan: 5, className: "empty no-art", textContent: `Showing the first 600 of ${rows.length}. Search to narrow it down.` })));
   $("dbRows").replaceChildren(...(trs.length ? trs : [el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: "Nothing matches on this phone." }))]));
   updateDebloatSelection();
 }

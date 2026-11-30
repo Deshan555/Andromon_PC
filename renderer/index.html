@@ -434,6 +434,11 @@
   pre.out { background: #121216; color: #e6e6ec; border-radius: 22px; padding: 16px 18px; min-height: 240px; max-height: 60vh; overflow: auto; font-family: var(--mono); font-size: 12.5px; margin: 0; white-space: pre-wrap; word-break: break-word; }
   .muted { color: var(--muted); }
   .empty { padding: 30px; text-align: center; color: var(--muted); }
+  /* Nothing to show: the robot with its empty box above the words (img/empty-robot.webp). Not on
+     "Loading…" lines (they hold a spinner) or on notes marked .no-art. Smaller in tight lists. */
+  .empty:not(:has(.spin)):not(.no-art)::before { content: ""; display: block; width: 210px; aspect-ratio: 1312 / 1199; margin: 0 auto 14px; background: url(img/empty-robot.webp) center / contain no-repeat; }
+  :is(.dl-list, .cal-list, .wifi-list, #threadList) .empty:not(:has(.spin))::before { width: 130px; margin-bottom: 10px; }
+  @media (max-height: 640px) { .empty:not(:has(.spin))::before { width: 130px; } }
   /* spinning circle: buttons and lists while they load, and the top bar while the phone is busy */
   .spin { display: inline-block; box-sizing: border-box; width: 1em; height: 1em; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.15em; animation: spin .75s linear infinite; }
   .btn .spin { margin-right: 7px; }
