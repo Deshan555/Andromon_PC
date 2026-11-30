@@ -54,6 +54,7 @@
       "requirements.js",
       "recovery.js",
       "mcp.js",
+      "ollama.js",
       "renderer/**/*",
       "!renderer/*.map"
     ],

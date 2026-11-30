@@ -50,6 +50,7 @@ import { initSearch } from "./search.js";
 import { confirmDialog } from "./confirm.js";
 import { initWallpapers } from "./wallpapers.js";
 import { initMcp } from "./mcp.js";
+import { initAssistant } from "./assistant.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
 import pkg from "../package.json";
@@ -5104,14 +5105,25 @@ async function feedbackDetails() {
 }
 const feedback = initFeedback({ el, toast, details: feedbackDetails }); // opened from Settings › Feedback and Search
 
-// ---------- Settings › AI access: the tools the MCP server offers to AI apps (see ./mcp.js and ../mcp.js) ----------
+// ---------- Settings › AI features: the tools the MCP server offers to AI apps (see ./mcp.js and ../mcp.js) ----------
 const mcpUi = globalThis.andromon?.mcp ? initMcp({
   el, sh, shBytes, shQuote, cc, toast, fmtSize, withSync, LinuxFileType, getAdb: () => adb, nameFor,
   appLabel: (pkg) => appMeta.get(pkg)?.label || "", sensitive: SENSITIVE_PERMISSIONS,
   notifsOn: () => notifs.on, notifications: () => [...notifs.items.values()],
 }) : null;
+// ---------- Ask your phone: a private assistant with Ollama, using the same tools (see ./assistant.js) ----------
+const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi }) : null;
+{
+  const b = $("askBtn");
+  if (b && assistant) {
+    b.title = `Ask your phone (${/Mac/.test(navigator.platform) ? "⌘J" : "Ctrl+J"}): a private assistant, with Ollama on this computer`;
+    b.addEventListener("click", () => assistant.toggle());
+    b.hidden = !assistant.isOn(); // Settings › AI features › Ask your phone
+    assistant.onChange((on) => { b.hidden = !on; });
+  } else if (b) b.hidden = true;
+}
 settingsUi = initSettings({
-  mcp: mcpUi,
+  mcp: mcpUi, assistant,
   privacyBlur, feedback,
   $, el, makeSwitch, fmtSize, fmtDate, busy, showError, toast, armedClick, companionVersion: COMPANION_VERSION, scrcpyVersion: SCRCPY_VERSION,
   mirror: mirrorPrefs, shot: shotPrefs, shell: shellPrefs,
@@ -5200,6 +5212,7 @@ automations = initAutomations({
       { title: settingsUi.isRail() ? "Expand the sidebar" : "Collapse the sidebar", sub: "Ctrl/⌘ + B", run: () => settingsUi.setRail(!settingsUi.isRail()), keywords: "sidebar rail menu" },
       { title: "Check for updates", sub: "About and updates", run: () => show("settings/about"), keywords: "update version new" },
       { title: "Report a bug", sub: "Opens GitHub", run: () => feedback.open("bug"), keywords: "feedback issue problem" },
+      ...(assistant?.isOn() ? [{ title: "Ask your phone", sub: "A private assistant, with Ollama on this computer", run: () => assistant.open(), keywords: "ai assistant chat ollama llm question help" }] : []),
     ],
     apps: () => {
       if (apps.length) return apps.map((a) => ({ pkg: a.pkg, label: appMeta.get(a.pkg)?.label || "" }));

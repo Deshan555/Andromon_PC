@@ -3,7 +3,7 @@
 // Model Context Protocol client) use the phone connected to Andromon, through tools the page defines
 // (src/mcp.js). Streamable HTTP transport, JSON responses (no server-sent events): POST /mcp.
 //
-// Safety: off until switched on in Settings › AI access. Listens on 127.0.0.1 only. Every request
+// Safety: off until switched on in Settings › AI features. Listens on 127.0.0.1 only. Every request
 // needs the secret token (Authorization: Bearer …), compared in constant time. Requests from web
 // pages are refused: any Origin header, or a Host that isn't this computer (DNS rebinding).
 // The page decides which tools exist and asks the person before changes (src/mcp.js); this file only
@@ -78,7 +78,7 @@ function setupMcp(handle, { readSettings, writeSettings, getWindow, version }) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "andromon", title: "Andromon", version },
           instructions: "Andromon is a desktop app connected to the person's Android phone over USB or Wi‑Fi. These tools read the phone and act on it. "
-            + "Which tools exist depends on what the person allowed in Andromon › Settings › AI access; changes may wait for them to confirm in Andromon's window. "
+            + "Which tools exist depends on what the person allowed in Andromon › Settings › AI features; changes may wait for them to confirm in Andromon's window. "
             + "Screen coordinates for tap and swipe are the phone's own pixels (read_screen gives them; take_screenshot says the screen size).",
         });
       }
@@ -119,7 +119,7 @@ function setupMcp(handle, { readSettings, writeSettings, getWindow, version }) {
       if (url.pathname !== "/mcp") return send(res, 404, fail(null, -32000, "Not found. The MCP endpoint is /mcp"));
       const auth = String(req.headers.authorization || "");
       if (!auth.startsWith("Bearer ") || !same(auth.slice(7).trim(), token())) {
-        return send(res, 401, fail(null, -32001, "Unauthorized: send the token from Andromon › Settings › AI access as “Authorization: Bearer <token>”."), { "WWW-Authenticate": 'Bearer realm="Andromon"' });
+        return send(res, 401, fail(null, -32001, "Unauthorized: send the token from Andromon › Settings › AI features as “Authorization: Bearer <token>”."), { "WWW-Authenticate": 'Bearer realm="Andromon"' });
       }
       if (req.method === "DELETE") { sessions.delete(String(req.headers["mcp-session-id"] || "")); tell(); return send(res, 204, null); }
       if (req.method !== "POST") return send(res, 405, fail(null, -32000, "Use POST"), { Allow: "POST, DELETE" });

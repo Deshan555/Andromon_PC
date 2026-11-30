@@ -1,4 +1,4 @@
-// Settings › AI access: the tools the MCP server (../mcp.js, main process) offers to AI apps, and the
+// Settings › AI features: the tools the MCP server (../mcp.js, main process) offers to AI apps, and the
 // settings page that controls them.
 // The main process carries MCP requests here ("list" and "call"); this file decides which tools exist,
 // runs them on the phone, asks the person before changes, and keeps a log of what was done.
@@ -376,13 +376,13 @@ export function initMcp(ctx) {
     }
     await api?.focus();
     const q = t.ask ? t.ask(a) : { title: t.title.toLowerCase() };
-    return confirmDialog({ title: `${client} wants to ${q.title}`, details: q.details || [], body: q.body || "Only allow it if you asked for this.", confirm: q.confirm || "Allow", danger: !!t.shell });
+    return confirmDialog({ title: `${client.charAt(0).toUpperCase()}${client.slice(1)} wants to ${q.title}`, details: q.details || [], body: q.body || "Only allow it if you asked for this.", confirm: q.confirm || "Allow", danger: !!t.shell });
   }
 
   async function callTool(name, a, client) {
     const t = TOOLS.find((x) => x.name === name);
     if (!t) return { ...text(`There is no tool called ${name}.`), isError: true };
-    if (!allowed(t)) return { ...text(`${t.title} isn't allowed in Andromon › Settings › AI access.`), isError: true };
+    if (!allowed(t)) return { ...text(`${t.title} isn't allowed in Andromon › Settings › AI features.`), isError: true };
     if (!getAdb()) return { ...text("No phone is connected to Andromon. Connect one (USB cable or Wi‑Fi) and try again."), isError: true };
     if (!(await confirmFor(t, a, client))) { addLog({ client, tool: t.title, args: summary(t, a), ok: false, result: "Not allowed by you" }); return { ...text("The person said no in Andromon."), isError: true }; }
     try {
@@ -405,7 +405,7 @@ export function initMcp(ctx) {
     } catch (e) { api.reply(req.id, false, String(e?.message || e)); }
   });
 
-  // ---------- Settings › AI access ----------
+  // ---------- Settings › AI features ----------
   let status = null, onChange = null, shown = false;
   api?.onStatus((st) => { status = st; onChange?.(); });
   api?.status().then((st) => { status = st; }).catch(() => {});
@@ -444,15 +444,15 @@ export function initMcp(ctx) {
     const modeSel = el("select", {}, ...MODES.map(([v, l]) => el("option", { value: v, textContent: l })));
     modeSel.value = p.mode; modeSel.onchange = () => { setPrefs({ mode: modeSel.value }); screenGrants.clear(); rerender(); };
     return [
-      card(null,
-        row("Let AI apps use Andromon", "An MCP server on this computer for Claude, LM Studio, Open WebUI, Cursor and other AI apps. They reach the connected phone only through the tools allowed below, and only while Andromon is open",
+      card("AI apps (MCP)",
+        row("Let AI apps use Andromon", "An MCP server on this computer for Claude, LM Studio, Open WebUI, Cursor and other AI apps. They reach the connected phone only through the tools allowed below, while Andromon runs (also in the background)",
           sw(st.enabled, async (v) => { status = await api.setEnabled(v); })),
         el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Status" }), el("div", { className: "sub" + (st.error ? " mcp-err" : ""), textContent: stateText })), "")),
       card("What AI apps may do",
         row("Changes", "Reading is always allowed. Changes (tapping, typing, opening apps, sending texts) can be off, asked each time in this window, or allowed. Screen control is asked once per app for 15 minutes", modeSel),
         ...Object.entries(DATA).map(([k, [title, sub]]) => row(title, sub, sw(p.data[k], (v) => setPrefs({ data: { ...prefs().data, [k]: v } })))),
         row("Shell commands", "Run any adb shell command on the phone. Powerful: only for people who know what the commands do", sw(p.shell, (v) => setPrefs({ shell: v }))),
-        el("p", { className: "muted small", style: "margin:12px 0 0", textContent: "Always available: phone info (model, battery, storage) and the list of apps. What an AI app reads is sent to that app, and to its AI service unless the model runs on this computer." })),
+        el("p", { className: "muted small", style: "margin:12px 0 0", textContent: "Always available: phone info (model, battery, storage) and the list of apps. What an AI app reads is sent to that app, and to its AI service unless the model runs on this computer. Ask your phone, the built-in assistant (Ctrl/⌘ + J), uses these same permissions." })),
       card("Connect an AI app",
         el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Address" }), el("div", { className: "sub set-path", textContent: st.url })), group(btnOf("Copy", () => copy(st.url, "Address")))),
         el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Token" }), el("div", { className: "sub", textContent: "The password AI apps send. Keep it private" }), tokenBox), group(show, btnOf("Copy", () => copy(st.token, "Token")), renew)),
@@ -468,5 +468,9 @@ export function initMcp(ctx) {
     cards,
     hidden: () => { shown = false; },
     status: () => status,
+    // Ask your phone (./assistant.js) uses the same tools, with the same permissions and confirmations.
+    listTools,
+    callTool,
+    allowedKinds: () => { const p = prefs(); return { mode: p.mode, data: Object.keys(DATA).filter((k) => p.data[k]), shell: p.shell }; },
   };
 }

@@ -27,6 +27,15 @@ contextBridge.exposeInMainWorld("andromon", {
     onRequest: (cb) => { ipcRenderer.on("mcp:request", (_e, req) => cb(req)); },
     onStatus: (cb) => { ipcRenderer.on("mcp:status", (_e, st) => cb(st)); },
   },
+  // Ask your phone (src/assistant.js): Ollama on this computer, through ollama.js.
+  // chat(id, base, body) resolves when the answer is complete; its pieces arrive through onChunk(cb(id, piece)).
+  ollama: {
+    models: (base) => call("ollama:models", String(base || "")),
+    show: (base, model) => call("ollama:show", String(base || ""), String(model || "")),
+    chat: (id, base, body) => call("ollama:chat", String(id), String(base || ""), body),
+    stop: (id) => call("ollama:stop", String(id)),
+    onChunk: (cb) => { ipcRenderer.on("ollama:chunk", (_e, id, piece) => cb(String(id), piece)); },
+  },
   // Screen mirror › Keep on top: the window stays above other windows.
   // onZoomKey(cb): ⌘/Ctrl + − 0, caught in the main process; cb gets 1, -1 or 0 (back to 100%).
   win: {
