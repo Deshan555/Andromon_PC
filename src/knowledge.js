@@ -83,9 +83,9 @@ const PAGES = {
   wifi: {
     name: "Wi‑Fi transfer",
     intro: "Send files between this computer and a phone over Wi‑Fi, without a cable.",
-    how: ["Switch it on, and open the companion app's Receive screen (or a compatible app) on the phone.", "Phones that are ready appear in the list; pick one and choose files, or drop files on the window.", "Files sent from the phone ask for your OK here, then land in the folder shown.", "The transfer method and the folder are in Settings › Wi‑Fi transfer."],
+    how: ["Switch it on at the top of the page.", "To send to a phone: on the phone, open Andromon Companion › Transfer › Receive and turn on receiving (or open LocalSend). It appears under Send to a phone; click Send files… or drop files on it.", "To receive: on the phone, open Transfer › Send, pick files and choose this computer. Accept here, and they land in the folder shown.", "Connection (Auto, Same Wi‑Fi or Direct link) is on the page; it's also in Settings › Wi‑Fi transfer."],
     tips: ["Both devices must be on the same Wi‑Fi, except with Direct link."],
-    tour: [["#wifiSwitch", "On or off", "While on, this computer can be found by phones on the same network."], ["#wifiMethodName", "Transfer method", "Auto, Same Wi‑Fi or Direct link."], ["#wifiFolder", "Received files", "Where files from the phone are saved."]],
+    tour: [["#wifiSwitch", "On or off", "While on, this computer can be found by phones on the same network."], ["#wifiMethod", "Connection", "Auto, Same Wi‑Fi or Direct link."], ["#wifiFolder", "Received files", "Where files from the phone are saved."]],
   },
   storage: {
     name: "Storage map",

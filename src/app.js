@@ -4699,8 +4699,21 @@ const slowLink = (l) => l?.kind === "wifi" && (l.band === "2.4 GHz" || (l.rateMb
 
 const METHOD_NAMES = [["auto", "Auto"], ["lan", "Same Wi‑Fi"], ["direct", "Direct link"]];
 function renderMethod() {
-  $("wifiMethodName").textContent = METHOD_NAMES.find(([id]) => id === wifiState.method)?.[1] || "Auto";
-  $("wifiMethodNote").textContent = METHOD_NOTES[wifiState.method] || "";
+  const seg = $("wifiMethod"), cur = wifiState.method || "auto";
+  if (!seg.childElementCount) {
+    for (const [id, name] of METHOD_NAMES) {
+      const b = el("button", { type: "button", textContent: name, role: "radio" });
+      b.dataset.m = id;
+      b.onclick = async () => {
+        if (wifiState.method === id) return;
+        try { wifiState.method = await wifiApi.setMethod(id); } catch (e) { showError(e); }
+        renderMethod();
+      };
+      seg.append(b);
+    }
+  }
+  for (const b of seg.children) { const on = b.dataset.m === cur; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
+  $("wifiMethodNote").textContent = METHOD_NOTES[cur] || "";
 }
 
 // "Show code": a QR code with this computer's addresses, for Andromon Companion's Send › Scan code
@@ -4712,7 +4725,7 @@ function renderWifiCode() {
   const ips = s.running ? (s.addresses || []) : [];
   if (!ips.length) wifiCodeOpen = false;
   btn.disabled = !ips.length;
-  btn.textContent = wifiCodeOpen ? "Hide code" : "Show code";
+  btn.textContent = wifiCodeOpen ? "Hide code" : "Phone can't find this computer?";
   box.hidden = !wifiCodeOpen;
   if (!wifiCodeOpen) { box.replaceChildren(); return; }
   const text = `andromon://send?ip=${ips.join(",")}&port=${s.port || 53317}`;
@@ -4721,35 +4734,48 @@ function renderWifiCode() {
   const img = qrImage(text);
   img.alt = "Code with this computer's address";
   box.replaceChildren(img, el("ol", { className: "small" },
-    el("li", {}, "On the phone, open ", el("b", { textContent: "Andromon Companion" }), " and tap ", el("b", { textContent: "Receive" }), " in the bottom bar."),
-    el("li", {}, "Switch to ", el("b", { textContent: "Send" }), " and tap ", el("b", { textContent: "Scan code" }), "."),
-    el("li", {}, "Point the camera at this code. This computer then appears under “Send to”."),
-    el("li", { className: "muted" }, `Or type the address yourself: ${ips.join(" or ")}`)));
+    el("li", {}, "On the phone, open ", el("b", { textContent: "Andromon Companion" }), " › ", el("b", { textContent: "Transfer" }), " › ", el("b", { textContent: "Send" }), "."),
+    el("li", {}, "Tap ", el("b", { textContent: "Scan code" }), " and point the camera at this code."),
+    el("li", {}, "This computer then appears in the phone's list of devices."),
+    el("li", { className: "muted" }, `Or tap Enter address there and type ${ips.join(" or ")}`)));
 }
 
 function renderWifi() {
-  const s = wifiState;
-  $("wifiSwitch").set(s.running);
-  $("wifiStatus").textContent = s.running
-    ? `Visible as “${s.alias}”${s.addresses?.length ? ` · ${s.addresses.join(", ")}` : ""}`
-    : "Off. Turn on to send and receive files over Wi‑Fi.";
-  $("wifiScan").disabled = !s.running;
+  const s = wifiState, on = s.running;
+  const here = isMac ? "this Mac" : "this PC";
+  $("wifiSwitch").set(on);
+  $("wifiHero").classList.toggle("on", on);
+  const n = s.devices.length;
+  $("wifiBig").textContent = !on ? "Off" : n ? `${n} device${n > 1 ? "s" : ""} nearby` : "Ready";
+  $("wifiStatus").textContent = !on
+    ? `Turn on to send files to phones on the same Wi‑Fi, and to let them send files to ${here}.`
+    : n ? "Send files to a device below, or send from the phone to this computer."
+    : "Looking for phones on this Wi‑Fi. Phones can already send files here.";
+  $("wifiFacts").hidden = !on;
+  $("wifiAlias").textContent = s.alias || "";
+  $("wifiAliasStep").textContent = on && s.alias ? `“${s.alias}”` : here;
+  $("wifiAddr").textContent = (s.addresses || []).join(", ") || "Not on a network";
+  const pc = on ? s.link?.pc : null;
+  $("wifiLinkStat").hidden = !pc;
+  if (pc) {
+    $("wifiLink").replaceChildren(
+      el("div", { textContent: describeLink(pc).replace(/^Wi‑Fi · /, "") }),
+      slowLink(pc) ? el("span", { className: "chip warn", textContent: pc.band === "2.4 GHz" ? "2.4 GHz is slow: use 5 GHz or Direct link" : "Slow Wi‑Fi link" }) : "");
+  }
+  $("wifiScan").disabled = !on;
+  $("wifiSendHint").textContent = !on ? "Turn on Wi‑Fi transfer first." : n ? "Click Send files… or drop files on a device." : "";
   $("wifiFolder").textContent = s.saveDir || "";
   renderWifiCode();
   renderMethod();
-  const pc = s.running ? s.link?.pc : null;
-  $("wifiLink").hidden = !pc;
-  if (pc) {
-    $("wifiLink").replaceChildren(
-      el("span", { textContent: `${isMac ? "This Mac" : "This PC"}: ${describeLink(pc)}` }),
-      slowLink(pc) ? el("span", { className: "chip warn", style: "margin-left:8px", textContent: pc.band === "2.4 GHz" ? "2.4 GHz is slow: use 5 GHz or Direct link" : "Slow Wi‑Fi link" }) : "");
-  }
   const box = $("wifiDevices");
   wifiRadar?.update(s);
   wifiSendBtns.clear();
-  if (!s.running) { box.replaceChildren(emptyBox("Turn on Wi‑Fi transfer to find nearby devices.")); return; }
-  if (!s.devices.length) {
-    box.replaceChildren(emptyBox("Looking for devices… On your phone (same Wi‑Fi), turn on Receive in Andromon Companion, or open LocalSend. It appears here within a few seconds."));
+  if (!on) { box.replaceChildren(emptyBox("Turn on Wi‑Fi transfer (top of the page) to find nearby phones.")); return; }
+  if (!n) {
+    box.replaceChildren(el("ol", { className: "steps wifi-empty" },
+      el("li", {}, "Put the phone on the same Wi‑Fi as ", here, "."),
+      el("li", {}, "On the phone, open ", el("b", { textContent: "Andromon Companion" }), " › ", el("b", { textContent: "Transfer" }), " › ", el("b", { textContent: "Receive" }), " and tap ", el("b", { textContent: "Turn on receiving" }), ". (Or open LocalSend.)"),
+      el("li", {}, "The phone shows up here within a few seconds.")));
     return;
   }
   box.replaceChildren(...s.devices.map((d) => {
@@ -4879,8 +4905,10 @@ if (wifiApi) {
     return wifiState.running;
   }), { id: "wifiSwitch" }));
   $("wifiScan").addEventListener("click", () => { wifiApi.scan().catch(showError); toast("Looking for devices…"); setTimeout(refreshWifiLink, 3000); });
-  for (const b of document.querySelectorAll('[data-panel="wifi"] .to-settings')) b.addEventListener("click", () => show("settings/wifi"));
   $("wifiOpen").addEventListener("click", () => wifiApi.openFolder().catch(showError));
+  $("wifiChoose").addEventListener("click", async () => {
+    try { Object.assign(wifiState, await wifiApi.chooseFolder()); renderWifi(); } catch (e) { showError(e); }
+  });
   $("wifiCodeBtn").addEventListener("click", () => { wifiCodeOpen = !wifiCodeOpen; renderWifiCode(); });
   wifiApi.onEvent((ev) => {
     switch (ev.type) {

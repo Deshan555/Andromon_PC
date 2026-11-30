@@ -76,3 +76,31 @@
   .wr-sweep, .wr-ping, .wr-dev, .wr-dev.waiting .wr-av, .wr-link { animation: none !important; }
   .wr-sweep { opacity: .5; }
 }
+
+/* ---- The page around the radar ---- */
+/* Headline card: the hero gradient while on, a plain card while off. */
+.wifi-hero { background: var(--surface); }
+.wifi-hero.on { background: var(--hero-grad); }
+.wifi-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.wifi-hero .what { font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+.wifi-hero .what svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: var(--glass-strong); fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wifi-hero .big { font-size: 52px; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.wifi-hero-sub { margin-top: 10px; font-size: 14px; max-width: 640px; }
+.wifi-facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.wifi-facts .stat { flex: 0 1 auto; min-width: 190px; }
+.wifi-facts .stat { background: var(--glass-strong); }
+.wifi-facts .stat .k { color: var(--text); opacity: .7; }
+.wifi-facts .chip { margin-top: 6px; display: inline-block; font-weight: 400; }
+
+.wifi-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.wifi-head h2 { margin: 0 0 4px; }
+.wifi-steps { margin: 0 0 14px; }
+.wifi-steps li { padding-top: 11px; padding-bottom: 11px; }
+.wifi-steps .mono { font-size: 12.5px; word-break: break-all; }
+ol.steps.wifi-empty { margin: 0; text-align: left; }
+.wifi-foot { margin: 4px 4px 16px; max-width: 760px; }
+
+/* The connection switch in the headline card: Auto | Same Wi‑Fi | Direct link, with what it means */
+.wifi-conn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.wifi-conn .seg { background: var(--glass-strong); }
+.wifi-conn-note { flex: 1 1 280px; margin: 0; font-size: 12.5px; opacity: .75; }

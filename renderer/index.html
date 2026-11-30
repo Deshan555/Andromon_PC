@@ -2310,45 +2310,58 @@
     <!-- SD CARD RECOVERY (src/recovery.js): PhotoRec on a memory card in this computer, or an image file. Works without a phone. -->
     <section data-panel="recovery" hidden><div id="recoveryRoot"></div></section>
 
-    <!-- WI-FI TRANSFER -->
+    <!-- WI-FI TRANSFER (src/app.js › renderWifi; styles in wifiradar.css) -->
     <section data-panel="wifi" hidden>
       <div class="card" id="wifiUnavailable" hidden>Wi‑Fi transfer is only available in the Andromon desktop app.</div>
       <div id="wifiMain">
-        <div class="card">
-          <div class="ctl" style="margin-bottom:12px">
-            <div><div><b>Wi‑Fi transfer</b></div><div class="sub" id="wifiStatus"></div></div>
-            <button class="switch" id="wifiSwitch" type="button"></button>
+        <!-- Headline: is this computer ready, and how do phones see it -->
+        <div class="card wifi-hero" id="wifiHero">
+          <div class="wifi-hero-top">
+            <div class="what"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/></svg><span>Wi‑Fi transfer</span></div>
+            <button class="switch" id="wifiSwitch" type="button" aria-label="Wi‑Fi transfer"></button>
           </div>
-          <div class="ctl" style="margin-bottom:12px;align-items:flex-start">
-            <div><div><b>Transfer method: <span id="wifiMethodName"></span></b></div><div class="sub" id="wifiMethodNote"></div></div>
-            <button class="btn sm to-settings" type="button">Change in Settings</button>
+          <div class="big" id="wifiBig">Off</div>
+          <div class="wifi-hero-sub" id="wifiStatus"></div>
+          <div class="wifi-facts" id="wifiFacts" hidden>
+            <div class="stat"><div class="k">Phones see this computer as</div><div class="v" id="wifiAlias"></div></div>
+            <div class="stat"><div class="k">Address</div><div class="v mono" id="wifiAddr"></div></div>
+            <div class="stat" id="wifiLinkStat" hidden><div class="k">This computer's Wi‑Fi</div><div class="v" id="wifiLink"></div></div>
           </div>
-          <div class="ctl" style="margin-bottom:12px;align-items:flex-start">
-            <div><div><b>Phone can't find this computer?</b></div><div class="sub">Show a code and scan it in Andromon Companion: Receive › Send › Scan code.</div></div>
-            <button class="btn sm" id="wifiCodeBtn" type="button" disabled>Show code</button>
-          </div>
-          <div class="qrbox" id="wifiCode" style="margin-bottom:12px" hidden></div>
-          <div class="sub" id="wifiLink" style="margin-bottom:12px" hidden></div>
-          <div class="toolbar" style="margin:0">
-            <span class="muted small">Received files go to</span>
-            <span class="mono small" id="wifiFolder" style="flex:1"></span>
-            <button class="btn sm" id="wifiOpen">Open folder</button>
-            <button class="btn sm to-settings" type="button">Change in Settings</button>
+          <!-- How files travel (the same setting as Settings › Wi‑Fi transfer) -->
+          <div class="wifi-conn">
+            <div class="seg" id="wifiMethod" role="radiogroup" aria-label="Connection"></div>
+            <p class="wifi-conn-note" id="wifiMethodNote"></p>
           </div>
         </div>
+
+        <!-- Computer › phone -->
         <div class="card">
-          <div class="toolbar" style="justify-content:space-between">
-            <h2 style="margin:0">Nearby devices</h2>
-            <button class="btn sm" id="wifiScan" disabled>Scan again</button>
+          <div class="wifi-head">
+            <div><h2>Send to a phone</h2><div class="muted small" id="wifiSendHint">Turn on Wi‑Fi transfer first.</div></div>
+            <button class="btn sm" id="wifiScan" type="button" disabled>Scan again</button>
           </div>
           <!-- The radar (src/wifiradar.js) beside the list of the same devices with their details -->
           <div class="wifi-near"><div id="wifiRadar"></div><div class="wifi-list" id="wifiDevices"></div></div>
         </div>
-        <div class="card muted small">
-          <b>How it works:</b> on your phone, turn on <b>Receive</b> in Andromon Companion, or install <a href="https://localsend.org" target="_blank" rel="noopener">LocalSend</a> (free, open source), on the same Wi‑Fi. Turn this on, then click <b>Send files…</b> (or drop files on a device) to send to the phone; phones can send to this computer too. No USB cable or developer options needed.<br>
-          <b>Methods:</b> <i>Same Wi‑Fi</i> goes through your router and works with both apps. <i>Direct link</i> (Andromon Companion only) has this computer join a private Wi‑Fi from the phone for the transfer: one hop instead of two, so much faster on 2.4 GHz or busy networks, but this computer has no internet until it reconnects (automatically, right after). <i>Auto</i> picks Direct link only for big transfers on slow Wi‑Fi.<br>
-          Everything is encrypted, nothing goes through the internet, and you're asked before any file is received. Andromon only listens on the network while this is on.
+
+        <!-- Phone › computer -->
+        <div class="card">
+          <h2>Receive from a phone</h2>
+          <ol class="steps wifi-steps">
+            <li>On the phone, open <b>Andromon Companion</b> › <b>Transfer</b> › <b>Send</b>.</li>
+            <li>Pick files, then choose <b id="wifiAliasStep">this computer</b>.</li>
+            <li>Accept here. Files are saved in <span class="mono" id="wifiFolder"></span></li>
+          </ol>
+          <div class="toolbar" style="margin:0">
+            <button class="btn sm" id="wifiOpen" type="button">Open folder</button>
+            <button class="btn sm" id="wifiChoose" type="button">Change folder…</button>
+            <span style="flex:1"></span>
+            <button class="btn sm" id="wifiCodeBtn" type="button" disabled>Phone can't find this computer?</button>
+          </div>
+          <div class="qrbox" id="wifiCode" style="margin-top:14px" hidden></div>
         </div>
+
+        <p class="muted small wifi-foot">Encrypted, and never over the internet: files go straight between the two devices, and you're asked before anything is saved. Andromon only listens on the network while Wi‑Fi transfer is on. Phones without Andromon Companion can use <a href="https://localsend.org" target="_blank" rel="noopener">LocalSend</a> (free, open source).</p>
       </div>
     </section>
 
