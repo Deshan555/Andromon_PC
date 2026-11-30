@@ -455,6 +455,46 @@
   .iconhint { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--chip); color: var(--muted); font-size: 13px; }
   .toast { position: fixed; left: 50%; bottom: 24px; background: var(--ink); color: var(--on-ink); padding: 12px 22px; border-radius: 999px; opacity: 0; transform: translate(-50%, 8px); transition: .2s; pointer-events: none; max-width: min(460px, calc(100vw - 32px)); z-index: 60; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* ---------- Controls page (src/controls.js) ---------- */
+  .ctl-bar { justify-content: space-between; }
+  .ctl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ctl-head h2 { margin: 0; }
+  .qs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+  .qs-tile { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px 10px 10px; border: 0; border-radius: 20px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+  .qs-tile:hover:not(:disabled) { filter: brightness(.97); }
+  .qs-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .qs-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); }
+  .qs-ic svg, .act-tile svg, .vol-ic svg, .ring-seg svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .qs-text { display: flex; flex-direction: column; min-width: 0; }
+  .qs-text b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qs-state { font-size: 12px; opacity: .7; }
+  .qs-tile.on { background: var(--hero-grad); }
+  .qs-tile.on .qs-ic { background: var(--ink); color: var(--on-ink); }
+  .qs-tile.busy { opacity: .7; cursor: progress; }
+  .qs-tile:disabled { opacity: .45; cursor: default; }
+  .ctl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+  .ctl-cols .card { margin: 0; }
+  .ring-row { margin-bottom: 12px; }
+  .ring-seg button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; }
+  .ring-seg svg { width: 15px; height: 15px; }
+  .vol-list { display: grid; gap: 4px; }
+  .vol-row { display: grid; grid-template-columns: 32px 110px minmax(0, 1fr) 28px; align-items: center; gap: 10px; min-height: 40px; }
+  .vol-row[hidden] { display: none; }
+  .vol-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); }
+  .vol-ic svg { width: 16px; height: 16px; }
+  .vol-k { font-size: 13.5px; }
+  .vol-v { font-size: 12.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .vol-row input[type=range] { width: 100%; }
+  .ctl-sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
+  .ctl-sub b { font-weight: 500; font-size: 14px; }
+  .act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .act-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: 12px 8px; border: 0; border-radius: 20px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; text-align: center; cursor: pointer; }
+  .act-tile svg { width: 21px; height: 21px; }
+  .act-tile:hover:not(:disabled) { background: var(--chip); }
+  .act-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .act-tile:disabled { opacity: .5; cursor: progress; }
+  .act-tile.warn { color: var(--warn-ink); }
+  .act-tile.danger { color: var(--danger); }
   .ctl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
   .ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--panel-2); border-radius: 20px; min-height: 56px; }
@@ -1198,6 +1238,24 @@
   .dl-btn .nbadge { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10.5px; margin: 0; }
   .dl-panel { position: fixed; z-index: 60; width: min(400px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--surface); color: var(--text); border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 0 0 1px var(--border); }
   .dl-panel[hidden] { display: none; }
+  /* Quick actions (src/controls.js › bindQuick): the panel under the sliders button at the top */
+  .qa-panel { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow: auto; padding: 16px; }
+  .qa { display: grid; gap: 14px; }
+  .qa-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .qa-head h2 { margin: 0; font-size: 18px; }
+  .qa-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .qa-tile.qs-tile { flex-direction: column; justify-content: center; gap: 6px; min-height: 84px; padding: 10px 6px; text-align: center; border-radius: 18px; }
+  .qa-tile .qs-ic { width: 36px; height: 36px; }
+  .qa-tile .qs-text { align-items: center; }
+  .qa-tile .qs-text b { font-size: 12px; white-space: normal; line-height: 1.25; }
+  .qa-tile .qs-state { font-size: 11px; }
+  .qa-sliders { display: grid; gap: 6px; padding: 10px 12px; border-radius: 18px; background: var(--panel-2); }
+  .qa-sl { display: grid; grid-template-columns: 32px 82px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; }
+  .qa-sl input { width: 100%; }
+  .qa-keys { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .qa-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .qa-act.act-tile { min-height: 64px; padding: 8px 4px; font-size: 11.5px; gap: 6px; border-radius: 16px; }
+  .qa-act.act-tile svg { width: 18px; height: 18px; }
   .dl-head, .dl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
   .dl-head h2 { margin: 0; font-size: 17px; }
   .dl-foot { border-top: 1px solid var(--border); justify-content: flex-end; padding: 10px 18px; }
@@ -1746,6 +1804,7 @@
         <!-- One icon group: downloads, how this page works (the knowledge drawer), disconnect (while connected). -->
         <div class="hd-group" role="group" aria-label="Quick actions">
           <button class="dl-btn" type="button" id="searchBtn" aria-label="Search" title="Search everything: pages, settings, apps, contacts, messages and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></button>
+          <button class="dl-btn" type="button" id="qaBtn" hidden title="Quick actions: Wi‑Fi, Bluetooth, volume, brightness and more on the phone" aria-label="Quick actions" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg></button>
           <button class="dl-btn" type="button" id="dlBtn" title="Downloads" aria-label="Downloads" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><b class="nbadge" id="dlBadge" hidden></b></button>
           <button class="dl-btn" type="button" id="guideBtn" title="How this page works" aria-label="How this page works" aria-expanded="false"></button>
           <button class="dl-btn" type="button" id="disconnectBtn" title="Disconnect the phone" aria-label="Disconnect the phone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg></button>
@@ -2030,10 +2089,6 @@
 
     <!-- CONTROLS -->
     <section data-panel="controls" hidden>
-      <div class="toolbar" style="justify-content:space-between">
-        <span class="muted">Changes apply to the phone immediately.</span>
-        <button class="btn sm" id="refreshControls">Refresh</button>
-      </div>
       <div id="controlsRoot"></div>
     </section>
 
@@ -2102,10 +2157,13 @@
             <button class="btn primary" id="atStart">Show the phone screen</button>
           </div>
           <div class="toolbar" id="atNav" hidden>
-            <button class="btn sm" data-k="back" title="Back (Esc or right-click)">◁ Back</button>
-            <button class="btn sm" data-k="home">○ Home</button>
-            <button class="btn sm" data-k="recents">▢ Recents</button>
-            <button class="btn sm" data-k="stop" title="Stop showing the phone screen">Hide</button>
+            <div class="fx-group" role="group" aria-label="Phone keys">
+              <button class="fx-gb" type="button" data-k="back" title="Back: or press Esc, or right-click the phone screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+              <button class="fx-gb" type="button" data-k="home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+              <button class="fx-gb" type="button" data-k="recents" title="Recent apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg></button>
+            </div>
+            <span style="flex:1"></span>
+            <button class="fx-ib" type="button" data-k="stop" title="Hide the phone screen: tests can still run without it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
           </div>
           <div id="atSlot"></div>
         </div>
@@ -2220,6 +2278,7 @@
     <section data-panel="shell" hidden><div id="shellRoot"></div></section>
   </main>
 </div>
+<div class="dl-panel qa-panel" id="qaPanel" role="dialog" aria-label="Quick actions" hidden></div>
 <div class="dl-panel" id="dlPanel" role="dialog" aria-label="Downloads" hidden>
   <div class="dl-head"><h2>Downloads</h2><button class="btn sm" type="button" id="dlClear" hidden>Clear list</button></div>
   <div class="dl-list" id="dlList"></div>

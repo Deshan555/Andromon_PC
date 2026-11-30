@@ -157,9 +157,9 @@ const PAGES = {
   controls: {
     name: "Controls",
     intro: "Switches for the phone's own settings: Wi‑Fi, Bluetooth, dark theme, animations and more.",
-    how: ["Each switch reads the phone's current state and changes it when clicked.", "They do what the same switch does in the phone's Settings app.", "Reload reads every state again."],
-    tips: ["A few switches don't exist on every Android version; those are left out or greyed."],
-    tour: [["#refreshControls", "Reload", "Read the phone's current state again."], ["#controlsRoot", "The switches", "Grouped by topic. A click changes the setting on the phone."]],
+    how: ["Quick settings: each tile reads the phone's current state; a click switches it. Lit tiles are on.", "Sound: ringer mode (sound, vibrate, silent), a slider per volume, and play, pause, next and volume keys.", "Display: brightness, screen timeout, font size, resolution and density.", "Buttons and panels press Back, Home, Recents or pull down the shade on the phone; Open on the phone starts a Settings page there.", "Reload reads every state again."],
+    tips: ["A few tiles don't exist on every phone (NFC, for one); those say “Not on this phone”.", "If a tile doesn't change, the phone refused: some (Xiaomi) need “USB debugging (Security settings)” in Developer options."],
+    tour: [[".qs-grid", "Quick settings", "Click a tile to switch it on the phone. Lit tiles are on."], [".ring-seg", "Sound", "Ringer mode, every volume, and the media keys."], [".act-grid", "Buttons, settings and power", "Pressed or opened on the phone. Power asks first."], [".ctl-bar .fx-ib", "Reload", "Read the phone's current state again."]],
   },
   mirror: {
     name: "Screen mirror",

@@ -42,6 +42,7 @@ import { initMemory } from "./memory.js";
 import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
 import { initAutomations } from "./automations.js";
+import { initControls } from "./controls.js";
 import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer as onEqDrawer } from "./equalizer.js";
 import { tipFor } from "./iconbtn.js";
 import { initSearch } from "./search.js";
@@ -984,6 +985,7 @@ function resetSessionState() {
 }
 function setConnected(on) {
   $("connectBtn").hidden = on; $("disconnectBtn").hidden = !on;
+  $("qaBtn").hidden = !on; if (!on) controlsTab?.closeQuick();
   if (wadbApi) $("wifiConnectBtn").hidden = on;
   $("intro").hidden = on; $("overview").hidden = !on;
   if (current === "overview") setTitle("overview");
@@ -1696,209 +1698,11 @@ async function runInstall({ pkg, pick }, progress) {
 // The Files page lives in ./files.js (set up at the end of this file).
 let filesTab = null;
 
-// ---------- controls (quick toggles) ----------
+// ---------- controls (quick settings, sound, display, buttons, power) ----------
+// The Controls page lives in ./controls.js (set up at the end of this file).
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const getSetting = async (ns, key) => (await sh(`settings get ${ns} ${key}`)).trim();
-const putSetting = (ns, key, v) => sh(`settings put ${ns} ${key} ${shQuote(String(v))}`);
-const truthy = (v) => v !== "" && v !== "0" && v !== "0.0" && v !== "null";
-
-// Each toggle: how to read its state and how to set it. `cmd ... || svc ...` falls back for older Android.
-const TOGGLES = [
-  { group: "Connectivity", label: "Wi‑Fi",
-    read: async () => {
-      const s = await sh("cmd wifi status 2>/dev/null").catch(() => "");
-      const m = s.match(/Wifi is (enabled|disabled)/i);
-      return m ? m[1].toLowerCase() === "enabled" : ["1", "2"].includes(await getSetting("global", "wifi_on"));
-    },
-    set: (on) => sh(`cmd wifi set-wifi-enabled ${on ? "enabled" : "disabled"} || svc wifi ${on ? "enable" : "disable"}`) },
-  { group: "Connectivity", label: "Mobile data",
-    read: async () => (await getSetting("global", "mobile_data")) === "1",
-    set: (on) => sh(`svc data ${on ? "enable" : "disable"}`) },
-  { group: "Connectivity", label: "Bluetooth",
-    read: async () => (await getSetting("global", "bluetooth_on")) === "1",
-    set: (on) => sh(`cmd bluetooth_manager ${on ? "enable" : "disable"} || svc bluetooth ${on ? "enable" : "disable"}`) },
-  { group: "Connectivity", label: "Airplane mode",
-    read: async () => (await getSetting("global", "airplane_mode_on")) === "1",
-    set: (on) => sh(`cmd connectivity airplane-mode ${on ? "enable" : "disable"}`) },
-  { group: "Connectivity", label: "Location",
-    read: async () => truthy(await getSetting("secure", "location_mode")),
-    set: (on) => sh(`cmd location set-location-enabled ${on}`) },
-
-  { group: "Display", label: "Dark theme",
-    read: async () => /yes/i.test(await sh("cmd uimode night")),
-    set: (on) => sh(`cmd uimode night ${on ? "yes" : "no"}`) },
-  { group: "Display", label: "Auto-rotate",
-    read: async () => (await getSetting("system", "accelerometer_rotation")) === "1",
-    set: (on) => putSetting("system", "accelerometer_rotation", on ? 1 : 0) },
-  { group: "Display", label: "Auto brightness",
-    read: async () => (await getSetting("system", "screen_brightness_mode")) === "1",
-    set: (on) => putSetting("system", "screen_brightness_mode", on ? 1 : 0) },
-  { group: "Display", label: "Animations", sub: "Off makes the phone feel snappier",
-    read: async () => truthy(await getSetting("global", "window_animation_scale")),
-    set: (on) => Promise.all(["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]
-      .map((k) => putSetting("global", k, on ? 1 : 0))) },
-  { group: "Display", label: "Show taps", sub: "Draws a dot where you touch",
-    read: async () => (await getSetting("system", "show_touches")) === "1",
-    set: (on) => putSetting("system", "show_touches", on ? 1 : 0) },
-
-  { group: "System", label: "Do Not Disturb",
-    read: async () => truthy(await getSetting("global", "zen_mode")),
-    set: (on) => sh(`cmd notification set_dnd ${on ? "on" : "off"}`) },
-  { group: "System", label: "Stay awake while charging",
-    read: async () => truthy(await getSetting("global", "stay_on_while_plugged_in")),
-    set: (on) => sh(`svc power stayon ${on ? "true" : "false"}`) },
-];
-
-const TIMEOUTS = [[15e3, "15 seconds"], [30e3, "30 seconds"], [60e3, "1 minute"], [120e3, "2 minutes"], [300e3, "5 minutes"], [600e3, "10 minutes"], [1800e3, "30 minutes"]];
-const FONT_SCALES = [["0.85", "Small"], ["1.0", "Default"], ["1.15", "Large"], ["1.3", "Largest"]];
-
-let controls = null; // DOM refs, built once
-$("refreshControls").addEventListener("click", () => refreshControls().catch(showError));
-
-async function loadControls() {
-  if (!adb) return;
-  if (!controls) buildControls();
-  await refreshControls();
-}
-
-const ctlRow = (label, sub, control) =>
-  el("div", { className: "ctl" }, el("div", {}, el("div", { textContent: label }), sub ? el("div", { className: "sub", textContent: sub }) : ""), control);
-
-function buildControls() {
-  controls = { switches: [] };
-  const root = $("controlsRoot"); root.replaceChildren();
-  const groups = {};
-  const card = (name) => {
-    if (!groups[name]) {
-      const grid = el("div", { className: "ctl-grid" });
-      root.append(el("div", { className: "card" }, el("h2", { textContent: name }), grid));
-      groups[name] = grid;
-    }
-    return groups[name];
-  };
-
-  for (const t of TOGGLES) {
-    const sw = makeSwitch(false, async (want) => {
-      const out = await t.set(want);
-      // Some settings apply asynchronously (radios); poll briefly for the new state.
-      let actual;
-      for (let i = 0; i < 5; i++) { await wait(i ? 600 : 250); actual = await t.read(); if (actual === want) break; }
-      if (actual !== want) {
-        const detail = typeof out === "string" && out.trim() ? ` Phone said: ${pmError(out)}` : "";
-        showError(`${t.label} didn't change.${detail} Some phones (e.g. Xiaomi) need "USB debugging (Security settings)" turned on in Developer options.`);
-      } else { clearError(); toast(`${t.label} ${want ? "on" : "off"}`); }
-      if (t.label === "Auto brightness") refreshControls().catch(() => {});
-      return actual;
-    });
-    controls.switches.push([t, sw]);
-    card(t.group).append(ctlRow(t.label, t.sub, sw));
-  }
-
-  // Brightness
-  const bright = el("input", { type: "range", min: 1, max: 255 });
-  bright.addEventListener("change", async () => {
-    try {
-      await putSetting("system", "screen_brightness_mode", 0);
-      await putSetting("system", "screen_brightness", bright.value);
-      refreshControls().catch(() => {});
-    } catch (e) { showError(e); }
-  });
-  controls.bright = bright;
-  card("Display").append(ctlRow("Brightness", "Turns off auto brightness", bright));
-
-  // Screen timeout
-  const timeout = el("select");
-  for (const [ms, label] of TIMEOUTS) timeout.append(el("option", { value: ms, textContent: label }));
-  timeout.addEventListener("change", () => putSetting("system", "screen_off_timeout", timeout.value).then(() => toast("Screen timeout updated")).catch(showError));
-  controls.timeout = timeout;
-  card("Display").append(ctlRow("Screen timeout", "", timeout));
-
-  // Font size
-  const font = el("select");
-  for (const [v, label] of FONT_SCALES) font.append(el("option", { value: v, textContent: label }));
-  font.addEventListener("change", () => putSetting("system", "font_scale", font.value).then(() => toast("Font size updated")).catch(showError));
-  controls.font = font;
-  card("Display").append(ctlRow("Font size", "", font));
-
-  // Media volume
-  const vol = el("input", { type: "range", min: 0, max: 15 });
-  vol.addEventListener("change", () => sh(`cmd media_session volume --stream 3 --set ${Number(vol.value)}`).catch(showError));
-  controls.vol = vol; controls.volRow = ctlRow("Media volume", "", vol);
-  card("System").append(controls.volRow);
-
-  // Resolution & density
-  const sizeIn = el("input", { type: "text", placeholder: "1080x2400", size: 10 });
-  const dpiIn = el("input", { type: "number", placeholder: "420", min: 120, max: 960, style: "width:80px" });
-  const apply = actionBtn("Apply", "…", async () => {
-    if (sizeIn.value.trim()) {
-      if (!/^\d{3,5}x\d{3,5}$/.test(sizeIn.value.trim())) throw new Error("Resolution must look like 1080x2400");
-      await sh(`wm size ${sizeIn.value.trim()}`);
-    }
-    if (dpiIn.value) await sh(`wm density ${Math.round(Number(dpiIn.value))}`);
-    toast("Display size updated"); await refreshControls();
-  });
-  const reset = actionBtn("Reset", "…", async () => {
-    await sh("wm size reset"); await sh("wm density reset"); toast("Display size reset"); await refreshControls();
-  });
-  controls.displayInfo = el("div", { className: "sub" });
-  const displayCard = el("div", { className: "card" },
-    el("h2", { textContent: "Screen resolution & density" }),
-    controls.displayInfo,
-    el("div", { className: "toolbar", style: "margin:10px 0 0" }, sizeIn, dpiIn, apply, reset));
-  controls.sizeIn = sizeIn; controls.dpiIn = dpiIn;
-  root.append(displayCard);
-
-  // Power
-  const power = el("div", { className: "toolbar", style: "margin:0" },
-    actionBtn("Wake screen", "…", () => sh("input keyevent KEYCODE_WAKEUP")),
-    actionBtn("Lock screen", "…", () => sh("input keyevent KEYCODE_SLEEP")),
-    actionBtn("Reboot", "Rebooting…", () => adb.power.reboot(), { danger: true, confirm: true }),
-    actionBtn("Reboot to recovery", "Rebooting…", () => adb.power.recovery(), { danger: true, confirm: true }),
-    actionBtn("Reboot to bootloader", "Rebooting…", () => adb.power.bootloader(), { danger: true, confirm: true }),
-    actionBtn("Power off", "Shutting down…", () => adb.power.powerOff(), { danger: true, confirm: true }),
-  );
-  root.append(el("div", { className: "card" }, el("h2", { textContent: "Power" }), power));
-}
-
-async function refreshControls() {
-  if (!adb || !controls) return;
-  await Promise.all([
-    ...controls.switches.map(async ([t, sw]) => {
-      try { sw.set(await t.read()); sw.disabled = false; sw.title = ""; }
-      catch { sw.disabled = true; sw.title = "Not supported on this phone"; }
-    }),
-    (async () => {
-      const v = Number(await getSetting("system", "screen_brightness"));
-      if (isFinite(v)) { controls.bright.max = Math.max(255, v); controls.bright.value = v; }
-    })().catch(() => {}),
-    (async () => {
-      const v = await getSetting("system", "screen_off_timeout");
-      if (![...controls.timeout.options].some((o) => o.value === v) && /^\d+$/.test(v))
-        controls.timeout.append(el("option", { value: v, textContent: `${Math.round(v / 1000)} seconds` }));
-      controls.timeout.value = v;
-    })().catch(() => {}),
-    (async () => {
-      const v = Number(await getSetting("system", "font_scale")) || 1;
-      const best = FONT_SCALES.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a));
-      controls.font.value = best[0];
-    })().catch(() => {}),
-    (async () => {
-      const out = await sh("cmd media_session volume --stream 3 --get");
-      const m = out.match(/volume is (\d+) in range \[(\d+)\.\.(\d+)\]/);
-      controls.volRow.hidden = !m;
-      if (m) { controls.vol.min = m[2]; controls.vol.max = m[3]; controls.vol.value = m[1]; }
-    })().catch(() => { controls.volRow.hidden = true; }),
-    (async () => {
-      const [size, density] = await Promise.all([sh("wm size"), sh("wm density")]);
-      const ps = size.match(/Physical size:\s*(\S+)/)?.[1], os = size.match(/Override size:\s*(\S+)/)?.[1];
-      const pd = density.match(/Physical density:\s*(\d+)/)?.[1], od = density.match(/Override density:\s*(\d+)/)?.[1];
-      controls.displayInfo.textContent =
-        `Physical: ${ps ?? "?"} @ ${pd ?? "?"} dpi` + (os || od ? ` · Current override: ${os ?? ps} @ ${od ?? pd} dpi` : " · No override");
-      controls.sizeIn.placeholder = os ?? ps ?? "1080x2400";
-      controls.dpiIn.placeholder = od ?? pd ?? "420";
-    })().catch(() => {}),
-  ]);
-}
+let controlsTab = null;
+function loadControls() { return controlsTab?.load(); }
 
 // ---------- companion app link ----------
 // The companion (../android) runs a foreground service with an abstract Unix socket. We reach it
@@ -5191,6 +4995,10 @@ settingsUi = initSettings({
   clipShare: clipSync.available ? { get: () => localStorage.getItem(CLIP_KEY) === "1", set: (on) => { setFlag(CLIP_KEY, on); clipSync.sync(); return !!on; } } : null,
   adbTakeover: adbRelease?.guard ? { get: () => flagOn(TAKEOVER_KEY), set: (on) => { setFlag(TAKEOVER_KEY, on); syncTakeover(); return !!on; } } : null,
 });
+// ---------- Controls page (see ./controls.js) ----------
+controlsTab = initControls({ $, el, sh, shQuote, toast, showError, clearError, confirmDialog, getAdb: () => adb, show });
+controlsTab.bindQuick($("qaBtn"), $("qaPanel")); // Quick actions at the top of every page
+
 // ---------- Automations page (see ./automations.js) ----------
 automations = initAutomations({
   $, el, makeSwitch, toast, showError, armedClick, sh, shQuote, fmtDate, fmtSize, getAdb: () => adb,
