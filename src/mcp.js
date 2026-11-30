@@ -8,6 +8,8 @@
 //    (screen control is asked once per app for 15 minutes); "auto": changes without asking.
 //  - personal data, one switch each (all off at first): screen, notifications, messages, contacts,
 //    call log, calendar, files. Tools for a switched-off kind aren't even listed to the AI app.
+//  - managing apps (close, turn off or on, uninstall and restore, clear data, permissions): its own
+//    switch, off at first. Uninstalling and clearing data always ask, even in "auto" mode.
 //  - shell commands: their own switch, off at first.
 // Phone info and the app list are always available while the server is on.
 
@@ -37,7 +39,7 @@ export function initMcp(ctx) {
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const prefs = () => {
     const p = lsGet(PREFS_KEY, {});
-    return { mode: MODES.some(([m]) => m === p.mode) ? p.mode : "confirm", data: { ...Object.fromEntries(Object.keys(DATA).map((k) => [k, false])), ...(p.data || {}) }, shell: !!p.shell };
+    return { mode: MODES.some(([m]) => m === p.mode) ? p.mode : "confirm", data: { ...Object.fromEntries(Object.keys(DATA).map((k) => [k, false])), ...(p.data || {}) }, shell: !!p.shell, apps: !!p.apps };
   };
   const setPrefs = (patch) => lsSet(PREFS_KEY, { ...prefs(), ...patch });
 
@@ -56,9 +58,36 @@ export function initMcp(ctx) {
     try { await cc("info"); return true; } catch { throw new Error("This needs the Andromon Companion app on the phone. Open a page that uses it in Andromon (Messages, for example) to install it."); }
   }
 
+  // Apps an AI app may not close, turn off, uninstall or clear: Andromon's own companion, and the parts of
+  // Android the phone can't work without.
+  const PROTECTED = new Set([ctx.companionPkg, "android", "com.android.systemui", "com.android.settings", "com.android.phone",
+    "com.android.shell", "com.android.providers.settings", "com.android.packageinstaller", "com.google.android.packageinstaller"].filter(Boolean));
+  const appName = (pkg) => ctx.appLabel(pkg) || pkg;
+  async function installedApp(pkg) {
+    need(PKG.test(pkg || ""), "Give a package name like com.example.app");
+    need(!PROTECTED.has(pkg), `${appName(pkg)} is part of Android or Andromon, so AI apps can't change it`);
+    const out = await sh(`pm list packages --user 0 ${shQuote(pkg)}`);
+    need(out.split("\n").some((l) => l.trim() === `package:${pkg}`), `${pkg} isn't installed`);
+  }
+  // What the package manager said went wrong, without Java's stack trace.
+  const pmErr = (out) => {
+    const lines = String(out).split("\n").map((l) => l.trim()).filter((l) => l && !/^Exception occurred/.test(l) && !/^at /.test(l));
+    const ex = lines.find((l) => /Exception:|Failure/.test(l));
+    return (ex ? ex.replace(/^.*?Exception:\s*/, "").replace(/^Failure\s*/, "") : lines.pop()) || "the phone said no";
+  };
+  const failed = (out) => /Exception|Error:|Failure|Unknown/i.test(out);
+
+  const permName = (p) => {
+    const raw = str(p, 120).trim(), perm = /^[A-Z][A-Z0-9_]+$/.test(raw) ? `android.permission.${raw}` : raw;
+    need(/^[A-Za-z]\w*(\.\w+)+$/.test(perm), "Give a permission like CAMERA or android.permission.CAMERA");
+    return perm;
+  };
+
   // ---------- the tools ----------
   // data: the personal-data switch it needs (or none). change: it changes something (asks in "confirm" mode;
   // hidden in "read" mode). screen: a screen-control tool (one OK covers 15 minutes). ask(args): the question.
+  // apps: needs Manage apps. always: asks even in "auto" mode. destructive: can't be undone (red button).
+  // check(args): throws when it can't work, before the person is asked.
   const TOOLS = [
     {
       name: "get_phone_info", title: "Phone info", description: "The connected phone: maker and model, Android version, battery level and charging, free storage, Wi‑Fi network, screen size, uptime.",
@@ -307,6 +336,74 @@ export function initMcp(ctx) {
         return text(`Opened ${ctx.appLabel(a.package) || a.package}`);
       },
     },
+    // ---- managing apps (Settings › AI features › Manage apps) ----
+    {
+      name: "close_app", title: "Close an app", change: true, apps: true, description: "Close (force stop) an app on the phone: it stops running until it is opened again. Unsaved things in it may be lost.",
+      inputSchema: { type: "object", properties: { package: { type: "string" } }, required: ["package"] },
+      ask: (a) => ({ title: `close ${appName(a.package)} on the phone`, details: [a.package], body: "It stops right away; anything unsaved in it may be lost.", confirm: "Close it" }),
+      check: (a) => installedApp(a.package),
+      async run(a) { await sh(`am force-stop ${shQuote(a.package)}`); return text(`Closed ${appName(a.package)}`); },
+    },
+    {
+      name: "set_app_enabled", title: "Turn an app off or on", change: true, apps: true, description: "Turn an app off (disabled: hidden, can't run, keeps its data) or on again. Works for apps that came with the phone too.",
+      inputSchema: { type: "object", properties: { package: { type: "string" }, enabled: { type: "boolean", description: "false turns it off, true turns it on again" } }, required: ["package", "enabled"] },
+      ask: (a) => ({ title: `turn ${a.enabled ? "on" : "off"} ${appName(a.package)}`, details: [a.package], body: a.enabled ? "" : "It disappears from the phone and can't run until it is turned on again. Its data is kept.", confirm: a.enabled ? "Turn on" : "Turn off" }),
+      check: (a) => installedApp(a.package),
+      async run(a) {
+        const out = await sh(`pm ${a.enabled ? "enable" : "disable-user"} --user 0 ${shQuote(a.package)} 2>&1`);
+        need(!failed(out), `Couldn't turn ${a.enabled ? "on" : "off"} ${a.package}: ${pmErr(out)}`);
+        return text(`${appName(a.package)} is ${a.enabled ? "on" : "off"}`);
+      },
+    },
+    {
+      name: "uninstall_app", title: "Uninstall an app", change: true, apps: true, always: true, destructive: true,
+      description: "Uninstall an app from the phone. Apps that came with the phone are removed for this user only and can be brought back with restore_app; apps the person installed must be installed again. keep_data keeps its data for a later reinstall. Andromon always asks the person first.",
+      inputSchema: { type: "object", properties: { package: { type: "string" }, keep_data: { type: "boolean", description: "Keep the app's data and cache" } }, required: ["package"] },
+      ask: (a) => ({ title: `uninstall ${appName(a.package)}`, details: [a.package, a.keep_data ? "Its data is kept" : "Its data is deleted"], body: "Apps that came with the phone can be brought back; others have to be installed again.", confirm: "Uninstall" }),
+      check: (a) => installedApp(a.package),
+      async run(a) {
+        const out = await sh(`pm uninstall ${a.keep_data ? "-k " : ""}--user 0 ${shQuote(a.package)} 2>&1`);
+        need(/Success/.test(out), `Couldn't uninstall ${a.package}: ${pmErr(out)}`);
+        return text(`Uninstalled ${appName(a.package)}`);
+      },
+    },
+    {
+      name: "restore_app", title: "Restore an app", change: true, apps: true, description: "Bring back an app that came with the phone after uninstall_app removed it for this user (or one uninstalled the same way by Debloat).",
+      inputSchema: { type: "object", properties: { package: { type: "string" } }, required: ["package"] },
+      ask: (a) => ({ title: `restore ${appName(a.package)}`, details: [a.package], confirm: "Restore" }),
+      check: (a) => need(PKG.test(a.package || ""), "Give a package name like com.example.app"),
+      async run(a) {
+        const q = shQuote(a.package);
+        const out = await sh(`cmd package install-existing --user 0 ${q} 2>&1 || pm install-existing --user 0 ${q} 2>&1`);
+        need(/installed for user|Success/i.test(out), `Couldn't restore ${a.package}: ${pmErr(out)}`);
+        return text(`Restored ${appName(a.package)}`);
+      },
+    },
+    {
+      name: "clear_app_data", title: "Clear an app's data", change: true, apps: true, always: true, destructive: true,
+      description: "Delete all of an app's data on the phone (sign-ins, settings, downloads inside it), as if it was just installed. Can't be undone. Andromon always asks the person first.",
+      inputSchema: { type: "object", properties: { package: { type: "string" } }, required: ["package"] },
+      ask: (a) => ({ title: `clear all of ${appName(a.package)}'s data`, details: [a.package], body: "Sign-ins, settings and everything saved in the app are deleted. This can't be undone.", confirm: "Clear data" }),
+      check: (a) => installedApp(a.package),
+      async run(a) {
+        const out = await sh(`pm clear --user 0 ${shQuote(a.package)} 2>&1`);
+        need(/Success/.test(out), `Couldn't clear ${a.package}: ${pmErr(out)}`);
+        return text(`Cleared ${appName(a.package)}'s data`);
+      },
+    },
+    {
+      name: "set_app_permission", title: "Change an app's permission", change: true, apps: true,
+      description: "Give an app a permission or take it away, e.g. CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, READ_CONTACTS, POST_NOTIFICATIONS (get_app_details lists the ones it has). Only permissions the app asks for, and only ones Android lets people change.",
+      inputSchema: { type: "object", properties: { package: { type: "string" }, permission: { type: "string", description: "CAMERA, or the full name android.permission.CAMERA" }, granted: { type: "boolean", description: "true gives it, false takes it away" } }, required: ["package", "permission", "granted"] },
+      ask: (a) => ({ title: `${a.granted ? "give" : "take away"} ${appName(a.package)}'s ${String(a.permission || "").replace(/^android\.permission\./, "").toLowerCase().replace(/_/g, " ")} permission`, details: [a.package, String(a.permission || "")], confirm: a.granted ? "Give it" : "Take it away" }),
+      check: async (a) => { await installedApp(a.package); permName(a.permission); },
+      async run(a) {
+        const perm = permName(a.permission);
+        const out = await sh(`pm ${a.granted ? "grant" : "revoke"} --user 0 ${shQuote(a.package)} ${shQuote(perm)} 2>&1`);
+        need(!failed(out), `Couldn't change it: ${pmErr(out)}`);
+        return text(`${appName(a.package)} ${a.granted ? "now has" : "no longer has"} ${perm.replace(/^android\.permission\./, "")}`);
+      },
+    },
     {
       name: "open_url", title: "Open a web page", change: true, description: "Open a web address (http or https) on the phone, in its browser or the app that handles it.",
       inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
@@ -346,10 +443,10 @@ export function initMcp(ctx) {
   ];
 
   // ---------- which tools an AI app sees ----------
-  const allowed = (t, p = prefs()) => (!t.change || p.mode !== "read") && (!t.data || p.data[t.data]) && (!t.shell || p.shell);
+  const allowed = (t, p = prefs()) => (!t.change || p.mode !== "read") && (!t.data || p.data[t.data]) && (!t.shell || p.shell) && (!t.apps || p.apps);
   const listTools = () => TOOLS.filter((t) => allowed(t)).map((t) => ({
     name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema,
-    annotations: { title: t.title, readOnlyHint: !t.change, destructiveHint: !!t.change && (t.shell || t.name === "send_sms"), openWorldHint: false },
+    annotations: { title: t.title, readOnlyHint: !t.change, destructiveHint: !!t.change && (t.shell || !!t.destructive || t.name === "send_sms"), openWorldHint: false },
   }));
 
   // ---------- the activity log ----------
@@ -365,7 +462,7 @@ export function initMcp(ctx) {
   // ---------- asking first ----------
   const screenGrants = new Map(); // client → until when screen control is allowed
   async function confirmFor(t, a, client) {
-    if (!t.change || prefs().mode === "auto") return true;
+    if (!t.change || (prefs().mode === "auto" && !t.always)) return true; // uninstalling and clearing data always ask
     if (t.screen) {
       if ((screenGrants.get(client) || 0) > Date.now()) return true;
       await api?.focus();
@@ -376,7 +473,7 @@ export function initMcp(ctx) {
     }
     await api?.focus();
     const q = t.ask ? t.ask(a) : { title: t.title.toLowerCase() };
-    return confirmDialog({ title: `${client.charAt(0).toUpperCase()}${client.slice(1)} wants to ${q.title}`, details: q.details || [], body: q.body || "Only allow it if you asked for this.", confirm: q.confirm || "Allow", danger: !!t.shell });
+    return confirmDialog({ title: `${client.charAt(0).toUpperCase()}${client.slice(1)} wants to ${q.title}`, details: q.details || [], body: q.body || "Only allow it if you asked for this.", confirm: q.confirm || "Allow", danger: !!t.shell || !!t.destructive });
   }
 
   async function callTool(name, a, client) {
@@ -384,12 +481,14 @@ export function initMcp(ctx) {
     if (!t) return { ...text(`There is no tool called ${name}.`), isError: true };
     if (!allowed(t)) return { ...text(`${t.title} isn't allowed in Andromon › Settings › AI features.`), isError: true };
     if (!getAdb()) return { ...text("No phone is connected to Andromon. Connect one (USB cable or Wi‑Fi) and try again."), isError: true };
+    // Things that would fail anyway are said before the person is asked.
+    try { await t.check?.(a || {}); } catch (e) { addLog({ client, tool: t.title, args: summary(t, a), ok: false, result: String(e?.message || e).slice(0, 200) }); return { ...text(String(e?.message || e)), isError: true }; }
     if (!(await confirmFor(t, a, client))) { addLog({ client, tool: t.title, args: summary(t, a), ok: false, result: "Not allowed by you" }); return { ...text("The person said no in Andromon."), isError: true }; }
     try {
       const r = await t.run(a || {});
       const first = r.content.find((c) => c.type === "text")?.text || (r.content[0]?.type === "image" ? "Picture" : "");
       addLog({ client, tool: t.title, args: summary(t, a), ok: true, result: first.slice(0, 160) });
-      if (t.change && prefs().mode === "auto") toast(`${client}: ${t.title}`);
+      if (t.change && prefs().mode === "auto" && !t.always) toast(`${client}: ${t.title}`);
       return r;
     } catch (e) {
       addLog({ client, tool: t.title, args: summary(t, a), ok: false, result: String(e?.message || e).slice(0, 200) });
@@ -451,6 +550,8 @@ export function initMcp(ctx) {
       card("What AI apps may do",
         row("Changes", "Reading is always allowed. Changes (tapping, typing, opening apps, sending texts) can be off, asked each time in this window, or allowed. Screen control is asked once per app for 15 minutes", modeSel),
         ...Object.entries(DATA).map(([k, [title, sub]]) => row(title, sub, sw(p.data[k], (v) => setPrefs({ data: { ...prefs().data, [k]: v } })))),
+        row("Manage apps", "Close apps, turn them off or on, uninstall and restore them, clear their data, and give or take away their permissions. Uninstalling and clearing data always ask you first. Andromon's companion and core parts of Android can't be changed",
+          sw(p.apps, (v) => setPrefs({ apps: v }))),
         row("Shell commands", "Run any adb shell command on the phone. Powerful: only for people who know what the commands do", sw(p.shell, (v) => setPrefs({ shell: v }))),
         el("p", { className: "muted small", style: "margin:12px 0 0", textContent: "Always available: phone info (model, battery, storage) and the list of apps. What an AI app reads is sent to that app, and to its AI service unless the model runs on this computer." })),
       card("Connect an AI app",

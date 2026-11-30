@@ -188,7 +188,7 @@ The **SD card recovery** page (Files & media, works without a phone) recovers de
 
 Andromon uses no AI until you opt in at **Settings › AI features › Turn on AI features**. Turning it off stops everything below:
 
-- **AI access**: an MCP server so AI apps on this computer can use the phone through allowed tools (`mcp.js`, `src/mcp.js`). Off until turned on, too.
+- **AI access**: an MCP server so AI apps on this computer can use the phone through allowed tools (`mcp.js`, `src/mcp.js`). Off until turned on, too. Its **Manage apps** switch (off at first) adds tools to close, turn off or on, uninstall and restore apps, clear their data and change their permissions; uninstalling and clearing data always ask in Andromon's window, even when changes are allowed without asking.
 
 The switch is kept in `localStorage` (`andromon.ai`, `src/ai.js`). If AI access was left on from an earlier version while AI features are off, it is stopped when the app starts.
 

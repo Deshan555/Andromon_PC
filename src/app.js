@@ -5108,7 +5108,7 @@ const feedback = initFeedback({ el, toast, details: feedbackDetails }); // opene
 // ---------- Settings › AI features: the tools the MCP server offers to AI apps (see ./mcp.js and ../mcp.js) ----------
 const mcpUi = globalThis.andromon?.mcp ? initMcp({
   el, sh, shBytes, shQuote, cc, toast, fmtSize, withSync, LinuxFileType, getAdb: () => adb, nameFor,
-  appLabel: (pkg) => appMeta.get(pkg)?.label || "", sensitive: SENSITIVE_PERMISSIONS,
+  appLabel: (pkg) => appMeta.get(pkg)?.label || "", sensitive: SENSITIVE_PERMISSIONS, companionPkg: COMPANION_PKG,
   notifsOn: () => notifs.on, notifications: () => [...notifs.items.values()],
 }) : null;
 // ---------- AI features (./ai.js): off until the person opts in, in Settings › AI features ----------
