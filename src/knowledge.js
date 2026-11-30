@@ -22,7 +22,7 @@ const PAGES = {
       ["#nav", "The sidebar", "Every tool lives here, in groups you can fold: Communication, Files & media, Device and Developer."],
       ["#connectBtn", "Connect by cable", "With USB debugging on, this asks the phone for permission and connects."],
       ["#wifiConnectBtn", "Connect without a cable", "Pairs with the phone's Wireless debugging once; after that it connects with one click."],
-      [".hd-group", "Quick actions", "Downloads in progress, this help panel, and Disconnect while a phone is connected."],
+      [".hd-group", "Top buttons", "Search, connect, Quick actions (the phone's Wi‑Fi, Bluetooth, volume, brightness and buttons, from any page), Downloads while one runs, this help panel, and Disconnect."],
       ["#ovHero", "Battery and storage", "The phone's battery level and how full its storage is."],
       ["#ovQuick", "Shortcuts", "One click to the tools used most."],
       [".ov-side", "About this phone", "Model, Android version, serial and more. Click a row to copy its value."],

@@ -1249,7 +1249,9 @@
   /* The header's icon group: its buttons are joined into one pill. */
   .hd-group { display: inline-flex; flex: none; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
   .hd-group .dl-btn { width: 46px; height: 40px; border-radius: 0; background: none; box-shadow: none; }
-  .hd-group .dl-btn + .dl-btn { border-left: 1px solid var(--border); }
+  .hd-group .dl-btn:not([hidden]) ~ .dl-btn { border-left: 1px solid var(--border); } /* a line between visible buttons only */
+  .hd-group .dl-btn.hd-connect, .hd-group .dl-btn.hd-connect:hover { background: var(--ink); color: var(--on-ink); border-left-color: transparent; }
+  .hd-group .dl-btn.hd-connect:hover { filter: brightness(1.15); }
   .hd-group .dl-btn[hidden] { display: none; }
   .hd-group .dl-btn:hover { filter: none; background: var(--chip); }
   .hd-group .dl-btn:focus-visible { outline-offset: -2px; }
@@ -1889,11 +1891,11 @@
       <div>
         <span class="activity" id="activity" role="status" hidden><span class="spin" aria-hidden="true"></span>Working…</span>
         <button class="btn sm upd-pill" type="button" id="updBtn" hidden title="A newer Andromon is available. Opens Settings"></button>
-        <button class="dl-btn" type="button" id="wifiConnectBtn" hidden title="Connect over Wi‑Fi (Wireless debugging, Android 11+)" aria-label="Connect over Wi‑Fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></button>
-        <button class="dl-btn hd-connect" type="button" id="connectBtn" title="Connect phone (USB cable)" aria-label="Connect phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></button>
-        <!-- One icon group: downloads, how this page works (the knowledge drawer), disconnect (while connected). -->
+        <!-- One icon group: search everything, connect over Wi‑Fi, quick actions (while connected), downloads (while one runs), and by cable (until connected), downloads, how this page works (the knowledge drawer), disconnect (while connected). -->
         <div class="hd-group" role="group" aria-label="Quick actions">
           <button class="dl-btn" type="button" id="searchBtn" aria-label="Search" title="Search everything: pages, settings, apps, contacts, messages and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></button>
+          <button class="dl-btn" type="button" id="wifiConnectBtn" hidden title="Connect over Wi‑Fi (Wireless debugging, Android 11+)" aria-label="Connect over Wi‑Fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></button>
+          <button class="dl-btn hd-connect" type="button" id="connectBtn" title="Connect phone (USB cable)" aria-label="Connect phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></button>
           <button class="dl-btn" type="button" id="qaBtn" hidden title="Quick actions: Wi‑Fi, Bluetooth, volume, brightness and more on the phone" aria-label="Quick actions" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg></button>
           <button class="dl-btn" type="button" id="dlBtn" title="Downloads" aria-label="Downloads" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><b class="nbadge" id="dlBadge" hidden></b></button>
           <button class="dl-btn" type="button" id="guideBtn" title="How this page works" aria-label="How this page works" aria-expanded="false"></button>
