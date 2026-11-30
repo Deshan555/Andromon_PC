@@ -171,7 +171,7 @@ export function initWallpapers(ctx) {
     if (wall.outdated) {
       const go = btn(wall.outdated === "missing" ? "Install the companion app" : "Update the companion app", "primary");
       go.onclick = async () => { busy(go, true, "Installing…"); try { await ctx.ensureCompanion(); await loadWallpaper(); } catch (e) { showError(e); busy(go, false); } };
-      return wallBox.replaceChildren(head, el("p", { className: "muted", textContent: "Android only lets an app on the phone see or change the wallpaper. The Andromon Companion app does it, from version 1.0.5 (38)." }), el("div", { className: "toolbar", style: "margin:0" }, go));
+      return wallBox.replaceChildren(head, el("p", { className: "muted", textContent: "Android only lets an app on the phone see or change the wallpaper. The Andromon Companion app does it, from version 2.0.0 (38)." }), el("div", { className: "toolbar", style: "margin:0" }, go));
     }
     const both = btn("Set one picture for both…", "primary"); both.disabled = !wall.info?.canSet;
     both.onclick = async () => { const [f] = await pickFiles("image/*", false); setWallpaper(f, "both").catch(showError); };

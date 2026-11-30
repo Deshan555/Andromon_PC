@@ -36,10 +36,10 @@ body:
       label: Versions and devices
       description: Filled in by the app. Otherwise add the Andromon version, your computer's system and your phone's model and Android version.
       placeholder: |
-        Andromon 1.0.5 (build 11)
+        Andromon 2.0.0 (build 12)
         Computer: macOS 26.4 (arm64)
         Phone: Samsung SM-G981N, Android 13 (API 33)
-        Companion: 1.0.5 (37)
+        Companion: 2.0.0 (38)
     validations:
       required: true
   - type: textarea
