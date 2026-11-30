@@ -48,6 +48,7 @@ import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer a
 import { tipFor } from "./iconbtn.js";
 import { initSearch } from "./search.js";
 import { confirmDialog } from "./confirm.js";
+import { initWallpapers } from "./wallpapers.js";
 import { initMcp } from "./mcp.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
@@ -77,6 +78,7 @@ let storageTab = null; // Storage map page (./storagemap.js)
 let batteryTab = null; // Battery health page (./battery.js)
 let memoryTab = null; // Memory page (./memory.js)
 let folderSync = null; // Folder sync page, and the pairs that sync when a phone connects (./foldersync.js)
+let wallpapersTab = null; // Wallpapers & tones page (./wallpapers.js)
 let automations = null; // Automations page: rules that run when a phone connects, the battery is full… (./automations.js)
 let repairTab = null; // Repair page: jobs, reports and tests for repair shops (./repair.js)
 let fdroidTab = null; // F-Droid page: free apps from F-Droid's catalogue (./fdroid.js)
@@ -231,7 +233,7 @@ function setPrivacy(on) {
 // ---------- navigation ----------
 let current = "overview";
 const loaders = { overview: loadOverview, backup: () => backup?.renderCard(), shizuku: () => Promise.all([shizukuCard?.render(), renderRamCard()]), apps: loadApps, controls: loadControls, debloat: () => loadDebloat(), revanced: () => revancedTab.load(),
-  messages: () => loadMessages(), contacts: () => loadContacts(), calls: () => loadCalls(), files: () => filesTab.load(), storage: () => storageTab.load(), sync: () => folderSync.load(), battery: () => batteryTab.load(), memory: () => memoryTab.load(), photos: () => loadPhotos(), music: () => loadMusic(), notifs: () => loadNotifs(), calendar: () => calendarTab.load(), mirror: () => {}, tests: () => autotest.load(), dev: () => devtools.load(), qa: () => apptesting.load(), screen: () => {}, shell: () => $("shellCmd").focus() };
+  messages: () => loadMessages(), contacts: () => loadContacts(), calls: () => loadCalls(), files: () => filesTab.load(), storage: () => storageTab.load(), sync: () => folderSync.load(), battery: () => batteryTab.load(), memory: () => memoryTab.load(), photos: () => loadPhotos(), music: () => loadMusic(), wallpapers: () => wallpapersTab.load(), notifs: () => loadNotifs(), calendar: () => calendarTab.load(), mirror: () => {}, tests: () => autotest.load(), dev: () => devtools.load(), qa: () => apptesting.load(), screen: () => {}, shell: () => $("shellCmd").focus() };
 // Views that work without a phone on USB.
 const offlineViews = { repair: () => repairTab.load(), wifi: () => loadWifi(), settings: () => settingsUi?.load(), automations: () => automations?.load(), fdroid: () => fdroidTab.load(), recovery: () => recoveryTab.load() };
 let settingsUi = null;
@@ -261,7 +263,7 @@ const HEADINGS = {
   overview: ["Your phone, ", "at a glance"], apps: ["Your ", "apps"], messages: ["Your ", "messages"], contacts: ["Your ", "people"],
   calls: ["Call ", "history"], notifs: ["Phone ", "notifications"], controls: ["Quick ", "controls"], debloat: ["Clean up ", "extra apps"], revanced: ["Patch apps with ", "ReVanced"], fdroid: ["Free apps from ", "F-Droid"], files: ["Your ", "files"],
   photos: ["Photos ", "& videos"], music: ["Your ", "music"], mirror: ["Your screen, ", "on your desk"], tests: ["Test ", "automation"], screen: ["Take a ", "screenshot"], dev: ["Developer ", "tools"], qa: ["App ", "testing"],
-  shell: ["ADB ", "shell"], backup: ["Backup ", "& restore"], shizuku: ["Shizuku ", "on this phone"], wifi: ["Wi‑Fi ", "transfer"], storage: ["What fills ", "your phone"], repair: ["Repair ", "desk"], sync: ["Folder ", "sync"], battery: ["Battery ", "health"], memory: ["Phone ", "memory"], recovery: ["SD card ", "recovery"], settings: ["Settings", ""], calendar: ["Your ", "calendar"], automations: ["Automations", ""],
+  shell: ["ADB ", "shell"], backup: ["Backup ", "& restore"], shizuku: ["Shizuku ", "on this phone"], wifi: ["Wi‑Fi ", "transfer"], storage: ["What fills ", "your phone"], repair: ["Repair ", "desk"], sync: ["Folder ", "sync"], battery: ["Battery ", "health"], memory: ["Phone ", "memory"], recovery: ["SD card ", "recovery"], settings: ["Settings", ""], calendar: ["Your ", "calendar"], automations: ["Automations", ""], wallpapers: ["Wallpapers ", "& tones"],
 };
 function setTitle(view) {
   const [plain, italic] = view === "overview" && !adb ? ["Connect ", "your phone"] : HEADINGS[view] || [view, ""];
@@ -977,7 +979,7 @@ function resetSessionState() {
   stopCallAlerts(); resetNotifs();
   adb = null; companionInfo = null; resetAppIcons();
   setTimeout(syncTakeover, 0); // later, so switching phones (reset, then a new session) keeps it running
-  automations?.onDisconnected();
+  automations?.onDisconnected(); wallpapersTab?.onDisconnected();
   people?.reset(); calendarTab?.onDisconnected(); backup?.onDisconnected(); folderSync?.onDisconnected(); repairTab?.onDisconnected(); mmsList = []; mmsThumbs.clear(); mmsWant.length = 0;
   smsList = null; threads = []; currentThread = null; contactsCache = null; contactNames = new Map(); callsCache = null;
   debloat = { ...debloat, phone: null };
@@ -1713,7 +1715,7 @@ const COMPANION_PKG = "dev.andromon.companion";
 // The same app installed under the product's old name (Droid Desk Companion); replaced by the one above.
 const LEGACY_COMPANION_PKG = "dev.droiddesk.companion";
 const COMPANION_SOCKET = "andromon_companion";
-const COMPANION_VERSION = 37; // keep in sync with versionCode in android/app/build.gradle.kts
+const COMPANION_VERSION = 38; // keep in sync with versionCode in android/app/build.gradle.kts
 let companionInfo = null;
 
 class CompanionUnavailable extends Error {
@@ -5144,6 +5146,13 @@ settingsUi = initSettings({
 // ---------- Controls page (see ./controls.js) ----------
 controlsTab = initControls({ $, el, sh, shQuote, toast, showError, clearError, confirmDialog, getAdb: () => adb, show });
 controlsTab.bindQuick($("qaBtn"), $("qaPanel")); // Quick actions at the top of every page
+
+// ---------- Wallpapers & tones page (see ./wallpapers.js) ----------
+wallpapersTab = initWallpapers({
+  $, el, cc, sh, shQuote, withSync, toast, showError, busy, fmtSize, download, spinner, getAdb: () => adb,
+  companionState: () => companionStatus(),
+  ensureCompanion: async () => { companionInfo = await ensureCompanion(() => {}); },
+});
 
 // ---------- Automations page (see ./automations.js) ----------
 automations = initAutomations({
