@@ -65,11 +65,12 @@ const PAGES = {
     tips: ["Turn on Subfolders in the search box to find a name anywhere below this folder.", "Keys: arrows move, Enter opens, Space selects, F2 renames, Delete deletes, Backspace goes up, Ctrl/⌘ + C, X, V copy, cut and paste.", "The ruler button works out folder sizes. Some system folders can't be read without root, so their size is only what adb can see.", "Compress and Extract make the zip or the folder on the phone, next to the original."],
     tour: [[".fx-places", "Places", "Common folders, memory cards, and how much space is left."], [".fx-bar .fx-group", "Back, forward, up", "Also Alt+← and Alt+→, the mouse's back button, and Backspace for up."], [".fx-search", "Search", "This folder, or with Subfolders on, everything below it."], [".fx-tools", "View and tools", "List or grid, hidden files, folder sizes, new folder, reload and upload."], [".fx-list", "Your files", "Click to open, right-click for actions, or drop files here to upload."]],
   },
+
   photos: {
     name: "Photos",
     intro: "The phone's pictures and videos, as a gallery.",
     how: ["Thumbnails come from the phone's media library through the companion app.", "Click a picture to see it large; arrow keys move to the next.", "Tick pictures to copy them to this computer or delete them from the phone.", "Find duplicates looks for identical files."],
-    tips: ["To copy new photos each time the phone connects, add the rule on the Automations page. The folder is in Settings › Phone link."],
+    tips: ["Edit (in the large view of a picture): rotate, flip, crop to any shape, one-click looks, and brightness, contrast, saturation and warmth. Save as copy keeps the original; Replace overwrites it after asking.", "To copy new photos each time the phone connects, add the rule on the Automations page. The folder is in Settings › Phone link."],
     tour: [["#phType", "Photos or videos", "Show everything, only pictures, or only videos."], ["#phAlbum-dd, #phAlbum", "Album", "Limit the gallery to one album."], ["#phSearch", "Search", "By file name."], ["#phAdd", "Add to phone", "Copies pictures from this computer to the phone."], ["#phGrid", "The gallery", "Click to view, tick to select."]],
   },
   music: {

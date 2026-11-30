@@ -43,6 +43,7 @@ import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
 import { initAutomations } from "./automations.js";
 import { initControls } from "./controls.js";
+import { openPhotoEditor } from "./photoedit.js";
 import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer as onEqDrawer } from "./equalizer.js";
 import { tipFor } from "./iconbtn.js";
 import { initSearch } from "./search.js";
@@ -4332,6 +4333,11 @@ async function showViewerItem() {
   const prev = btn("‹ Prev", () => { v.index--; showViewerItem(); }); prev.disabled = v.index === 0;
   const next = btn("Next ›", () => { v.index++; showViewerItem(); }); next.disabled = v.index >= v.list.length - 1;
   const save = btn("Copy to computer…", () => exportMedia([it], $("phProgress"), () => "").catch(showError));
+  // Edit (pictures): rotate, crop, adjust (./photoedit.js); saved as a copy beside it, or over it.
+  const edit = el("button", { className: "btn sm primary", type: "button", textContent: "Edit" });
+  edit.hidden = it.kind !== "image";
+  edit.disabled = true;
+  edit.onclick = () => editPhoto(v, it).catch(showError);
   const del = el("button", { className: "btn sm danger", textContent: "Delete", type: "button" });
   armedClick(del, async () => {
     try {
@@ -4348,7 +4354,7 @@ async function showViewerItem() {
   const body = el("div", { className: "vbody" }, el("div", { className: "muted", textContent: "Loading…" }));
   $("viewer").replaceChildren(
     el("header", {}, el("div", { className: "vtitle" }, el("b", { textContent: it.name }), el("div", { className: "small", style: "opacity:.75", textContent: info })),
-      prev, next, save, del, btn("Close", closeViewer)),
+      prev, next, edit, save, del, btn("Close", closeViewer)),
     body);
   $("viewer").hidden = false;
   try {
@@ -4360,12 +4366,41 @@ async function showViewerItem() {
       bar.update(`Loading ${it.kind === "video" ? "video" : "photo"} from the phone…`, n, it.size);
     });
     if (viewer !== v || v.token !== token) return;
-    v.url = URL.createObjectURL(blob);
+    v.url = URL.createObjectURL(blob); v.blob = blob;
+    edit.disabled = false;
     const m = it.kind === "video" ? videoPlayer({ src: v.url, title: it.name }).node : el("img", { src: v.url, alt: it.name });
     body.replaceChildren(m);
   } catch (e) { if (viewer === v) body.replaceChildren(el("div", { textContent: `Couldn't open: ${e.message}` })); }
 }
 $("viewer").addEventListener("click", (e) => { if (e.target.classList.contains("vbody")) closeViewer(); });
+
+/** Opens the editor on the photo shown in the viewer, and saves what comes back to the phone. */
+async function editPhoto(v, it) {
+  if (!v.blob) return;
+  document.removeEventListener("keydown", viewerKeys); // the editor has its own keys while it is open
+  try {
+    await openPhotoEditor({
+      el, blob: v.blob, name: it.name, showError, confirmDialog,
+      onSave: async (blob, mode) => {
+        const dir = parentDir(it.path);
+        const ext = blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : /\.jpe?g$/i.test(it.name) ? it.name.match(/\.jpe?g$/i)[0] : ".jpg";
+        if (mode === "copy") {
+          const file = new File([blob], it.name.replace(/\.[^.]+$/, "") + " (edited)" + ext, { type: blob.type, lastModified: Date.now() });
+          await addMediaFiles([file], () => dir, $("phProgress"));
+          await loadPhotos(true);
+          toast(`Saved ${file.name} next to the original`);
+        } else {
+          await withSync((s) => s.write({ filename: it.path, file: blob.stream(), permission: 0o660, mtime: Math.floor(Date.now() / 1000) }));
+          await cc("media.scan", { paths: [it.path] }).catch(() => sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d ${shQuote("file://" + it.path)}`));
+          thumbs.delete(mkey(it)); it.size = blob.size;
+          toast(`Replaced ${it.name}`);
+          if (viewer === v) showViewerItem();
+          renderPhotos();
+        }
+      },
+    });
+  } finally { if (viewer === v) document.addEventListener("keydown", viewerKeys); }
+}
 
 // photos toolbar
 $("phType").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b) return; media.photos.type = b.dataset.t; media.photos.dups = null; renderPhotos(); });
@@ -4932,7 +4967,7 @@ autotest = initAutotest({
   getAdb: () => adb, getMirror: () => mirror, startMirror, stopMirror,
   openRecBadge, companionPkg: COMPANION_PKG,
 });
-try { if (localStorage.getItem("andromon.debug")) window.ddAutotest = autotest._debug; } catch {}
+try { if (localStorage.getItem("andromon.debug")) { window.ddAutotest = autotest._debug; window.ddPhotoEditor = openPhotoEditor; window.ddEq = { attach: eqAttach, eq: eqState }; window.ddNotifs = { notifs, renderNotifs, popNotif }; } } catch {}
 
 // ---------- developer tab (see ./devtools.js and ./dev/*.js) ----------
 // ---------- ADB shell page (see ./shell.js); before the developer tools, which add saved snippets and history to it ----------
