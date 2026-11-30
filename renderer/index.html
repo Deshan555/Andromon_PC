@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' https://raw.githubusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' blob: data: https://raw.githubusercontent.com https://nominatim.openstreetmap.org https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'">
 <title>Andromon</title>
 <style>
   /* Same look as the companion app on the phone: brand colours lime #E3F786, green #9CD237, ink
@@ -324,6 +324,36 @@
   .as-step.bad { color: var(--danger); }
   @keyframes as-pulse { 50% { opacity: .3; } }
   .as-foot { margin: 12px 0 0; display: flex; gap: 8px; align-items: flex-end; }
+  /* ---------- Voice typing (src/voice.js): the microphone beside text fields, and the pill at the bottom ---------- */
+  .vt-mic { flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--text); cursor: pointer; box-shadow: inset 0 0 0 1px var(--border); align-self: center; }
+  .vt-mic[hidden] { display: none; }
+  .vt-mic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .vt-mic svg .fill { fill: currentColor; stroke: none; }
+  .vt-mic:hover { background: var(--chip); }
+  .vt-mic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .vt-mic.on { background: var(--danger); color: #fff; box-shadow: none; animation: vt-pulse 1.4s ease-in-out infinite; }
+  @keyframes vt-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 25%, transparent); } }
+  .composer .vt-mic, .as-foot .vt-mic { align-self: flex-end; margin-bottom: 3px; }
+  .ncard .rbox form .vt-mic { width: 32px; height: 32px; }
+  .vt-pill { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 95; display: flex; align-items: center; gap: 12px; max-width: min(640px, calc(100vw - 32px));
+    padding: 8px 8px 8px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+  .vt-pill[hidden] { display: none; }
+  .vt-ic { position: relative; width: 34px; height: 34px; flex: none; display: grid; place-items: center; }
+  .vt-ic svg { position: relative; z-index: 1; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .vt-level { position: absolute; inset: 0; border-radius: 50%; background: var(--danger); transition: transform .08s linear; }
+  .vt-pill[data-state="working"] .vt-level { background: rgba(127,127,127,.4); animation: vt-spin 1s linear infinite; transform: none !important; border-radius: 50%; background: conic-gradient(var(--on-ink) 0 25%, transparent 25%); opacity: .5; }
+  @keyframes vt-spin { to { rotate: 1turn; } }
+  .vt-mid { display: grid; gap: 4px; min-width: 0; }
+  .vt-text { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vt-track { height: 4px; border-radius: 2px; background: rgba(127,127,127,.4); overflow: hidden; }
+  .vt-track[hidden] { display: none; }
+  .vt-bar { display: block; height: 100%; background: var(--on-ink); transition: width .2s; }
+  .vt-time { font-size: 12.5px; opacity: .7; font-variant-numeric: tabular-nums; }
+  .vt-time[hidden] { display: none; }
+  .vt-btn { flex: none; padding: 7px 14px; border: 0; border-radius: 999px; background: rgba(127,127,127,.3); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .vt-btn.primary { background: var(--on-ink); color: var(--ink); font-weight: 500; }
+  .vt-btn[hidden] { display: none; }
+  .ai-optin .btn.primary { flex: none; }
   .as-input { flex: 1; min-width: 0; resize: none; max-height: 160px; padding: 10px 14px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--border); }
   .as-input:focus { outline: none; box-shadow: 0 0 0 2px var(--ink); }
   @media (max-width: 760px) { .as-drawer { width: 100vw; border-radius: 0; } }

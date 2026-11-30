@@ -10,6 +10,8 @@
 // The conversation stays in this window only; nothing is saved, and nothing leaves this computer
 // unless the Ollama address is changed to another computer's.
 
+import { ai } from "./ai.js";
+
 const PREFS_KEY = "andromon.assistant";
 const CLIENT = "the assistant";
 const SUGGEST = [
@@ -65,7 +67,7 @@ export function initAssistant(ctx) {
       iconBtn("plus", "New chat", () => newChat()), iconBtn("gear", "Settings", () => { close(); show("settings/ai"); }), iconBtn("close", "Close (Esc)", () => close())),
     el("div", { className: "as-bar" }, modelSel),
     note, list,
-    el("div", { className: "as-foot" }, input, send));
+    el("div", { className: "as-foot" }, input, ctx.voice ? ctx.voice.micFor(input, "as-mic") : "", send));
   drawer.setAttribute("role", "complementary");
   drawer.setAttribute("aria-label", "Ask your phone");
   document.body.append(drawer);
@@ -75,10 +77,12 @@ export function initAssistant(ctx) {
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) ask(input.value); } });
   drawer.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector(".cf-modal")) { e.stopPropagation(); close(); } });
 
-  // Settings › AI features › Ask your phone: on at first. Off, it can't be opened, and its button, shortcut,
-  // Search entry and tray menu item are gone (app.js listens through onChange).
-  const isOn = () => prefs().enabled !== false;
+  // Settings › AI features › Ask your phone. Nothing until the person opts in to AI features (./ai.js);
+  // then on, unless switched off. Off, it can't be opened, and its button, shortcut, Search entry and
+  // tray menu item are gone (app.js listens through onChange).
+  const isOn = () => ai.on() && prefs().enabled !== false;
   const listeners = new Set();
+  ai.onChange(() => { const on = isOn(); if (!on) { if (busy) stop(); close(); } for (const f of listeners) f(on); });
   function setEnabled(on) {
     setPrefs({ enabled: !!on });
     if (!on) { if (busy) stop(); close(); history = []; view = []; drawList(); }
@@ -87,7 +91,7 @@ export function initAssistant(ctx) {
   }
 
   function open() {
-    if (!isOn()) { toast("Ask your phone is off. Turn it on in Settings › AI features"); return; }
+    if (!isOn()) { toast(ai.on() ? "Ask your phone is off. Turn it on in Settings › AI features" : "AI features are off. Turn them on in Settings › AI features"); return; }
     drawer.hidden = false;
     document.body.classList.add("as-open");
     input.focus();

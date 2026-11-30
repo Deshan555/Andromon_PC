@@ -7,6 +7,9 @@
 import pkg from "../package.json";
 import { shortcutEditor } from "./shortcuts.js";
 import { setIconButtons } from "./iconbuttons.js";
+import { ai } from "./ai.js";
+import { MODELS as VOICE_MODELS, LANGUAGES as VOICE_LANGUAGES, SHORTCUT as VOICE_KEYS, modelLabel } from "./voice.js";
+import { confirmDialog } from "./confirm.js";
 
 export const THEMES = [
   { id: "lime", label: "Lime", colors: ["#e3f786", "#9cd237"] },
@@ -258,6 +261,74 @@ export function initSettings(ctx) {
       row("Mode", "Light, dark, or the same as this computer", modes),
       row("Colour theme", "The accent colour of cards, highlights and the logo. Custom uses any colour you pick; Andromon makes matching light and dark shades that keep text readable", swatches),
       row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })))];
+  }
+
+  // ---------- AI features: the opt-in over all of them (./ai.js) ----------
+  // Off until the person turns it on here. Turning it off stops Ask your phone, Voice typing and AI access.
+  function aiCard() {
+    const on = ai.on();
+    const turnOn = btn("Turn on AI features", "primary");
+    turnOn.onclick = async () => {
+      const ok = await confirmDialog({
+        title: "Turn on AI features?", confirm: "Turn on", danger: false,
+        details: ["Ask your phone: a private assistant, with Ollama on this computer", "Voice typing: say it and it's typed, with a speech model on this computer", "AI access: other AI apps on this computer can use the phone (off until you turn it on below)"],
+        body: "They run on this computer: nothing you say or ask is sent anywhere unless you point them at another computer or a cloud model yourself. Voice typing downloads its speech model once, after asking. You can turn them off again here at any time.",
+      });
+      if (!ok) return;
+      ai.set(true); toast("AI features are on"); render();
+    };
+    const off = makeSwitch(true, async (v) => {
+      if (v) return true;
+      ai.set(false);
+      if (api.mcp && ctx.mcp?.status()?.enabled) await api.mcp.setEnabled(false).catch(() => {});
+      toast("AI features are off"); render();
+      return false;
+    });
+    return card("AI features",
+      on ? row("AI features are on", "Ask your phone, Voice typing and AI access below can each be turned on or off. Off here, all of them stop and their buttons and shortcuts go away", off)
+        : el("div", { className: "set-row ai-optin" },
+          el("div", { className: "set-text" },
+            el("b", { textContent: "Off: Andromon doesn't use AI" }),
+            el("div", { className: "sub", textContent: "Turn them on to ask questions about the phone in your own words, type by voice, or let AI apps you use reach the phone. Everything runs on this computer, and each feature has its own switch." })),
+          turnOn));
+  }
+
+  // ---------- AI features › Voice typing (./voice.js) ----------
+  function voiceCard() {
+    const v = ctx.voice;
+    if (!v) return null;
+    if (!v.supported) return card("Voice typing", row("Voice typing", "This computer's browser engine can't record or run the speech model", ""));
+    const p = v.prefs(), on = p.on !== false;
+    const rows = [row("Voice typing", `Say it, and it's typed. A microphone button sits beside Ask your phone, the screen mirror's Type here box, new text messages and notification replies; ${VOICE_KEYS} works in any text field. It only listens while you use it`,
+      makeSwitch(on, (x) => { v.setPrefs({ on: x }); render(); return x; }))];
+    if (on) {
+      const sizeNote = el("div", { className: "sub", textContent: "Checking…" });
+      const removeBtn = btn("Remove");
+      const getBtn = btn("Download now");
+      const paint = async () => {
+        const n = await v.stored();
+        if (!sizeNote.isConnected) return;
+        sizeNote.textContent = n ? `On this computer · ${fmtSize(n)}` : "Not downloaded yet: it is, after asking, the first time you use voice typing";
+        removeBtn.hidden = !n; getBtn.hidden = !!n;
+      };
+      removeBtn.onclick = async () => {
+        if (!(await confirmDialog({ title: "Remove the speech model?", body: "It is deleted from this computer. Voice typing asks to download it again the next time you use it.", confirm: "Remove", danger: true }))) return;
+        await v.remove(); toast("Speech model removed"); paint();
+      };
+      getBtn.onclick = async () => {
+        busy(getBtn, true, "Downloading…");
+        try { await v.load((f, t) => { getBtn.lastChild.textContent = f != null ? ` ${Math.round(f * 100)}%` : " …"; }); toast("The speech model is ready"); }
+        catch (e) { showError(e); } finally { if (getBtn.isConnected) busy(getBtn, false); paint(); }
+      };
+      setTimeout(paint, 0);
+      rows.push(
+        row("Speech model", "Whisper, an open speech model. Bigger understands better, but takes longer to download and to write. The new one is downloaded, after asking, when you next use voice typing",
+          select(VOICE_MODELS.map(([id]) => [id, modelLabel(id)]), p.model, (x) => { v.setPrefs({ model: x }); render(); })),
+        el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "On this computer" }), sizeNote), group(getBtn, removeBtn)),
+        row("Language", "What you speak. Detect automatically works for most; choosing one helps with short phrases",
+          select(VOICE_LANGUAGES, p.language, (x) => v.setPrefs({ language: x }))));
+    }
+    return card("Voice typing", ...rows);
   }
 
   // ---------- AI features › Ask your phone (./assistant.js) ----------
@@ -611,9 +682,9 @@ export function initSettings(ctx) {
       status: () => { const n = data.sys?.items.filter(NEEDED).length; return n ? [`${n} missing`, "warn"] : null; } },
     // AI features: Ask your phone (src/assistant.js), and AI access, the MCP server's tools and permissions
     // (src/mcp.js, ../mcp.js), each switched on or off here. Desktop app only.
-    { group: "System", id: "ai", title: "AI features", sub: "Ask your phone, and AI apps through MCP: each on or off", icon: () => svg(ICONS.bot),
-      build: () => [assistantCard(), ...ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() })], when: () => !!ctx.mcp && !!api.mcp,
-      status: () => { const on = [ctx.assistant?.isOn() && "Ask your phone", ctx.mcp?.status()?.running && "MCP"].filter(Boolean); return on.length ? [on.length === 2 ? "Both on" : `${on[0]} on`, "good"] : ["Off", ""]; } },
+    { group: "System", id: "ai", title: "AI features", sub: "Off until you turn them on: Ask your phone, Voice typing, AI apps through MCP", icon: () => svg(ICONS.bot),
+      build: () => [aiCard(), ...(ai.on() ? [assistantCard(), voiceCard(), ...ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() })] : [])], when: () => !!ctx.mcp && !!api.mcp,
+      status: () => (ai.on() ? ["On", "good"] : ["Off", ""]) },
     { group: "System", id: "feedback", title: "Feedback", sub: "Report a bug or share an idea", icon: () => svg(ICONS.feedback), build: feedbackPage },
     { group: "System", id: "about", title: "About and updates", sub: "Version, updates and credits", icon: () => svg(ICONS.info), build: aboutPage,
       status: () => (data.upd?.last?.available ? ["Update available", "good"] : null) },

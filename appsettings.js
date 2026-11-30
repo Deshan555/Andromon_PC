@@ -119,6 +119,16 @@ function setupAppSettings(handle, { userData, readSettings, writeSettings, origi
   handle("save:abort", async (_e, id) => { await dropSave(Number(id), true); return true; });
 
   handle("app:info", () => info());
+  // Voice typing (src/voice.js): macOS asks the person once whether Andromon may use the microphone.
+  // Elsewhere the system doesn't ask; true means "go ahead and try".
+  handle("app:micAccess", async () => {
+    const { systemPreferences } = require("electron");
+    if (process.platform !== "darwin" || !systemPreferences.getMediaAccessStatus) return true;
+    const st = systemPreferences.getMediaAccessStatus("microphone");
+    if (st === "granted") return true;
+    if (st === "denied" || st === "restricted") return false;
+    return systemPreferences.askForMediaAccess("microphone");
+  });
   // This computer's name and system, which the phone's companion shows on its PC link screen.
   handle("app:computer", () => ({
     name: require("node:os").hostname().replace(/\.local$/i, "").slice(0, 80),

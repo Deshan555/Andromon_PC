@@ -51,6 +51,8 @@ import { confirmDialog } from "./confirm.js";
 import { initWallpapers } from "./wallpapers.js";
 import { initMcp } from "./mcp.js";
 import { initAssistant } from "./assistant.js";
+import { initVoice } from "./voice.js";
+import { ai } from "./ai.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
 import pkg from "../package.json";
@@ -1701,6 +1703,7 @@ async function runInstall({ pkg, pick }, progress) {
 // ---------- files ----------
 // The Files page lives in ./files.js (set up at the end of this file).
 let filesTab = null;
+let voice = null; // Voice typing (./voice.js), set up near the end of this file
 
 // ---------- controls (quick settings, sound, display, buttons, power) ----------
 // The Controls page lives in ./controls.js (set up at the end of this file).
@@ -2193,7 +2196,7 @@ function composer(getTo) {
     finally { if (send.isConnected) busy(send, false); }
   }, () => ({ title: `Send this text${getTo() ? ` to ${nameFor(getTo()) || getTo()}` : ""}?`, details: [ta.value.trim().slice(0, 300)],
     body: "The phone sends it as a normal SMS, so your usual charges apply.", confirm: "Send", danger: false }));
-  return el("div", { className: "composer" }, ta, send);
+  return el("div", { className: "composer" }, ta, voice ? voice.micFor(ta) : "", send);
 }
 
 // ---- restoring from a backup file (shared by Messages, Call log and "Restore from a backup…") ----
@@ -3063,7 +3066,7 @@ function replyBox(n, action, done) {
     } catch (e) { showError(e); }
     finally { if (send.isConnected) busy(send, false); }
   };
-  const form = el("form", {}, input, send);
+  const form = el("form", {}, input, voice ? voice.micFor(input) : "", send);
   form.onsubmit = (e) => { e.preventDefault(); go(input.value); };
   const chips = el("div", { className: "chips" }, ...notifs.quick.map((q) => {
     const c = el("button", { className: "chip", type: "button", textContent: q, title: "Send this reply" });
@@ -5111,8 +5114,16 @@ const mcpUi = globalThis.andromon?.mcp ? initMcp({
   appLabel: (pkg) => appMeta.get(pkg)?.label || "", sensitive: SENSITIVE_PERMISSIONS,
   notifsOn: () => notifs.on, notifications: () => [...notifs.items.values()],
 }) : null;
+// ---------- AI features (./ai.js): off until the person opts in, in Settings › AI features ----------
+// AI access (the MCP server) left on from before, while AI features are off, is stopped.
+if (!ai.on()) globalThis.andromon?.mcp?.status().then((st) => { if (st?.enabled) globalThis.andromon.mcp.setEnabled(false); }).catch(() => {});
+ai.onChange((on) => { if (!on && globalThis.andromon?.mcp) globalThis.andromon.mcp.setEnabled(false).catch(() => {}); });
+// Voice typing: a microphone beside text fields, and Ctrl/⌘ + Shift + Space (./voice.js).
+voice = initVoice({ el, toast, showError, confirmDialog, micAccess: globalThis.andromon?.app?.micAccess });
+$("mirrorText").after(voice.micFor($("mirrorText")));
+try { if (localStorage.getItem("andromon.debug")) window.ddVoice = voice; } catch {}
 // ---------- Ask your phone: a private assistant with Ollama, using the same tools (see ./assistant.js) ----------
-const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi }) : null;
+const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi, voice }) : null;
 {
   const b = $("askBtn");
   if (b && assistant) {
@@ -5124,7 +5135,7 @@ const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi }) : null;
 }
 let searchUi = null; // Search everything (set up below), for the tray menu
 settingsUi = initSettings({
-  mcp: mcpUi, assistant,
+  mcp: mcpUi, assistant, voice,
   privacyBlur, feedback,
   $, el, makeSwitch, fmtSize, fmtDate, busy, showError, toast, armedClick, companionVersion: COMPANION_VERSION, scrcpyVersion: SCRCPY_VERSION,
   mirror: mirrorPrefs, shot: shotPrefs, shell: shellPrefs,
