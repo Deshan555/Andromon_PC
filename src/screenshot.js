@@ -77,7 +77,7 @@ export function initScreenshot({ $, el, toast, showError, clearError, sh, shByte
   blurBtn.onclick = () => { shotPrefs.set({ blur: !shotPrefs.get().blur }); toast?.(shotPrefs.get().blur ? "New screenshots will be blurred" : "New screenshots won't be blurred"); };
   addEventListener("andromon:shotprefs", renderBlur);
   renderBlur();
-  settings.onclick = () => show("settings");
+  settings.onclick = () => show("settings/screenshot");
   const stage = el("div", { className: "sh-stage" });
   const strip = el("div", { className: "sh-strip", hidden: true });
   root.replaceChildren(el("div", { className: "card sh" },

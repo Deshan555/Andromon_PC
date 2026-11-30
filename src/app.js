@@ -197,9 +197,9 @@ function armedClick(btn, action) {
 }
 
 // Options live in Settings; a page that shows their state links there with this button.
-const settingsLink = (text = "Change in Settings") => {
+const settingsLink = (page, text = "Change in Settings") => {
   const b = el("button", { className: "btn sm", type: "button", textContent: text });
-  b.onclick = () => show("settings");
+  b.onclick = () => show(`settings/${page}`);
   return b;
 };
 
@@ -256,10 +256,13 @@ const HEADINGS = {
 };
 function setTitle(view) {
   const [plain, italic] = view === "overview" && !adb ? ["Connect ", "your phone"] : HEADINGS[view] || [view, ""];
+  $("title").classList.remove("set-sub"); // Settings pages put a back button in the title (./settings.js)
   $("title").replaceChildren(plain, el("i", { textContent: italic }));
   document.title = `${$("nav").querySelector(`[data-view="${view}"]`).textContent} · Andromon`;
 }
 function show(view) {
+  // "settings/mirror" opens Settings on that category's page (see ./settings.js).
+  if (view.startsWith("settings/")) { settingsUi?.open(view.slice(9)); view = "settings"; }
   if (view === "repair" && !REPAIR_ENABLED) view = "overview";
   if (privacyOn() && PRIVATE_VIEWS.has(view)) { toast("Technician mode is on: the customer's personal pages are hidden. Switch it off on the Repair page."); return; }
   repairTab?.onShow(view);
@@ -2699,7 +2702,7 @@ function renderCallAlertCard() {
     };
     kids.push(btn);
   }
-  kids.push(settingsLink());
+  kids.push(settingsLink("phone"));
   card.replaceChildren(...kids);
 }
 
@@ -2974,7 +2977,7 @@ function renderNotifCard() {
   else if (!st.access) text = "The phone hasn't given Andromon Companion “Notification access” yet.";
   else text = "On. New notifications pop up here; reply, use their buttons or dismiss them on the phone.";
   const main = el("div", { className: "ctl" }, el("div", {}, el("div", {}, el("b", { textContent: "Phone notifications on this computer" })), el("div", { className: "sub", textContent: text })),
-    settingsLink());
+    settingsLink("notifications"));
   const rows = [main];
   if (adb && notifs.on && st && !st.access) {
     const allow = el("button", { className: "btn sm primary", type: "button", textContent: "Allow again" });
@@ -3246,7 +3249,7 @@ const mirrorPrefs = {
   },
 };
 mirrorPrefs.show();
-$("mirrorSettings").addEventListener("click", () => show("settings"));
+$("mirrorSettings").addEventListener("click", () => show("settings/mirror"));
 // The controls are icons only: a control's name is its tooltip and what screen readers say.
 // `shown` is short text next to the icon, used only by Record for its running time.
 const keyLabel = (btn, text, shown = "") => {
@@ -4921,7 +4924,7 @@ if (wifiApi) {
     return wifiState.running;
   }), { id: "wifiSwitch" }));
   $("wifiScan").addEventListener("click", () => { wifiApi.scan().catch(showError); toast("Looking for devices…"); setTimeout(refreshWifiLink, 3000); });
-  for (const b of document.querySelectorAll('[data-panel="wifi"] .to-settings')) b.addEventListener("click", () => show("settings"));
+  for (const b of document.querySelectorAll('[data-panel="wifi"] .to-settings')) b.addEventListener("click", () => show("settings/wifi"));
   $("wifiOpen").addEventListener("click", () => wifiApi.openFolder().catch(showError));
   $("wifiCodeBtn").addEventListener("click", () => { wifiCodeOpen = !wifiCodeOpen; renderWifiCode(); });
   wifiApi.onEvent((ev) => {
@@ -5065,7 +5068,7 @@ calendarTab = initCalendar({
 });
 backup = initBackup({
   $, el, toast, showError, clearError, busy, armedClick, makeSwitch, cc, sh, shQuote, withSync, fmtSize, fmtDate, spinner, nameFor,
-  getAdb: () => adb, companionInfo: () => companionInfo, companionAvailable, showSettings: () => show("settings"),
+  getAdb: () => adb, companionInfo: () => companionInfo, companionAvailable, showSettings: () => show("settings/phone"),
   contactsVcf, addContacts, restoreSms, restoreCalls, calendar: () => calendarTab,
   contactsChanged: () => { contactsCache = null; },
   installApk: (parts, label, pkgName, progress) => runInstall({ pkg: { info: { label, package: pkgName }, obb: [] }, pick: { chosen: parts } }, progress),
@@ -5085,7 +5088,7 @@ downloads = initDownloads({ $, el, fmtSize, fmtDate, show });
 {
   const updates = globalThis.andromon?.updates, pill = $("updBtn");
   const offer = (s) => { if (s?.last?.available) { pill.textContent = `Update to ${s.last.version}`; pill.hidden = false; } };
-  pill.addEventListener("click", () => show("settings"));
+  pill.addEventListener("click", () => show("settings/about"));
   updates?.onEvent((ev) => { if (ev.kind === "available") { offer(ev.status); toast(`Andromon ${ev.status.last.version} is available`); } });
   updates?.status().then(offer).catch(() => {});
 }

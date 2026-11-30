@@ -149,7 +149,7 @@ export function initDownloads({ $, el, fmtSize, fmtDate, show }) {
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { open(false); btn.focus(); } });
   addEventListener("resize", () => { if (!panel.hidden) open(true); });
   $("dlClear").addEventListener("click", () => { items = items.filter((i) => i.state === "active"); persist(); changed(); });
-  $("dlManage").addEventListener("click", () => { open(false); show("settings"); });
+  $("dlManage").addEventListener("click", () => { open(false); show("settings/downloads"); });
   render();
 
   return {

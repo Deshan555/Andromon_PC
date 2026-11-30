@@ -1,6 +1,8 @@
-// Settings tab: appearance (light/dark mode, colour theme, sidebar width) and a few switches that
-// otherwise live inside their own tabs. Appearance is stored in localStorage and applied before
-// paint by renderer/theme.js; the colours themselves are CSS (see "themes" in index.html).
+// Settings tab. Like the companion's Settings: a home page that lists the categories, each opening its
+// own page with a back button in the header. A search box on the home page finds an option on any page.
+// Appearance is stored in localStorage and applied before paint by renderer/theme.js; the colours
+// themselves are CSS (see "themes" in index.html).
+// Other pages open a category directly with show("settings/<page id>") (see show() in app.js).
 
 import pkg from "../package.json";
 import { shortcutEditor } from "./shortcuts.js";
@@ -20,6 +22,17 @@ const ZOOMS = ["67", "75", "80", "90", "100", "110", "125", "150", "175", "200"]
 const BUTTON_SIZES = [["default", "Default"], ["small", "Small"], ["smallest", "Smallest"]];
 // Accessibility settings and their defaults. renderer/theme.js reads the same keys before the page paints.
 const A11Y = { text: "100", zoom: "100", buttons: "default", icons: "off", contrast: "system", motion: "system", bold: "off", focus: "off", links: "off", font: "poppins" };
+
+// Lucide icons (lucide.dev, ISC) for the categories that have no sidebar icon to borrow.
+const ICONS = {
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  accessibility: '<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+};
 
 export function initSettings(ctx) {
   const { $, el, makeSwitch, fmtSize, fmtDate, busy, showError, toast, armedClick } = ctx;
@@ -101,13 +114,25 @@ export function initSettings(ctx) {
   // In the rail the labels are hidden, so every tool gets its name as a tooltip.
   for (const b of $("nav").querySelectorAll("button[data-view]")) b.title = b.querySelector("span")?.textContent || "";
 
-  // ---------- the page ----------
+  // ---------- building blocks ----------
   const row = (title, sub, control) => el("div", { className: "set-row" },
     el("div", { className: "set-text" }, el("b", { textContent: title }), sub ? el("div", { className: "sub", textContent: sub }) : ""), control);
-  const section = (title, ...rows) => el("div", { className: "card" }, el("h2", { textContent: title }), ...rows);
+  // A card of rows. On a category page the page title is in the header, so a card only has a heading
+  // when the page has more than one card.
+  // A card whose rows are all missing (an option this build doesn't have) isn't shown.
+  const card = (title, ...rows) => {
+    const kids = rows.filter(Boolean);
+    return kids.length ? el("div", { className: "card" }, title ? el("h2", { textContent: title }) : "", ...kids) : null;
+  };
+  const svg = (markup) => {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = markup;
+    return s;
+  };
+  // The same icon the sidebar (or the header) uses for that tool, so the two always match.
+  const borrow = (selector, fallback) => () => document.querySelector(selector)?.cloneNode(true) || svg(fallback);
 
-
-  // ---------- what the sections below show; filled in by refresh() ----------
+  // ---------- what the pages below show; filled in by refresh() ----------
   const data = { info: null, wifi: null, rv: null, fd: null, uad: undefined, upd: null, photo: null, sys: null };
   let gen = 0;
   async function refresh() {
@@ -164,10 +189,11 @@ export function initSettings(ctx) {
   };
   // When a download starts or ends, the rows' text and buttons are out of date: load them again.
   const SOURCES = ["rv", "fd", "uad", "up"];
+  const downloading = () => SOURCES.reduce((sum, src) => sum + ctx.downloads.active(src).length, 0);
   let running = 0;
   ctx.downloads.onChange(() => {
     if (panel.hidden) return;
-    const n = SOURCES.reduce((sum, src) => sum + ctx.downloads.active(src).length, 0);
+    const n = downloading();
     if (n !== running) { running = n; refresh(); } else showLive();
   });
   // A row's Download/Update button; it stays "Downloading…" for as long as that source is downloading.
@@ -177,135 +203,166 @@ export function initSettings(ctx) {
     return b;
   };
 
-  function accessibilitySection() {
+  // ---------- the pages: each returns its cards ----------
+  function appearancePage() {
+    const modes = el("div", { className: "set-seg" }, ...MODES.map(([id, label]) => {
+      const b = el("button", { className: "btn sm" + (mode() === id ? " primary" : ""), type: "button", textContent: label });
+      b.setAttribute("aria-pressed", String(mode() === id));
+      b.onclick = () => setMode(id);
+      return b;
+    }));
+    const swatches = el("div", { className: "set-themes" }, ...THEMES.map((t) => {
+      const b = el("button", { className: "set-theme" + (accent() === t.id ? " on" : ""), type: "button", title: t.label },
+        el("i", { style: `background: linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})` }), el("span", { textContent: t.label }));
+      b.setAttribute("aria-pressed", String(accent() === t.id));
+      b.onclick = () => setAccent(t.id);
+      return b;
+    }));
+    return [card(null,
+      row("Mode", "Light, dark, or the same as this computer", modes),
+      row("Colour theme", "The accent colour of cards, highlights and the logo", swatches),
+      row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })))];
+  }
+
+  function accessibilityPage() {
     const sw = (k, on = "on", off = "off") => makeSwitch(a11y(k) === on, (v) => { setA11y(k, v ? on : off); return v; });
     const mod = /Mac/.test(navigator.platform) ? "⌘" : "Ctrl";
-    const rows = [
-      row("Text size", "Makes text, icons and buttons bigger together", select(TEXT_SIZES, a11y("text"), (v) => setA11y("text", v))),
-      row("App zoom", `Makes the whole window bigger or smaller. Also ${mod} + and ${mod} −, and ${mod} 0 to go back to 100%`,
-        select(ZOOMS.map((z) => [z, z === "100" ? "100% (default)" : z + "%"]), ZOOMS.includes(a11y("zoom")) ? a11y("zoom") : "100", (v) => setA11y("zoom", v))),
-      row("Button size", "Smaller buttons leave more room for everything else", select(BUTTON_SIZES, a11y("buttons"), (v) => setA11y("buttons", v))),
-      row("Icon buttons", "Buttons show an icon instead of words. Point at a button, or move to it with Tab, to see its name. Buttons with no matching icon keep their words", sw("icons")),
-      row("High contrast", "Darker text, visible edges around cards and buttons, solid backgrounds", select(FOLLOW, a11y("contrast"), (v) => setA11y("contrast", v))),
-      row("Bold text", "Thicker letters everywhere", sw("bold")),
-      row("Plain font", "The computer's own font instead of Poppins. Some people find it easier to read", sw("font", "plain", "poppins")),
-      row("Reduce motion", "No sliding, fading or pulsing. Loading circles still turn, slowly", select(FOLLOW, a11y("motion"), (v) => setA11y("motion", v))),
-      row("Strong focus outline", "A thick, bright ring around whatever the keyboard is on. Move with Tab and Shift + Tab", sw("focus")),
-      row("Underline links", "So links stand out without relying on colour", sw("links")),
-      ctx.privacyBlur && row("Blur personal data", `Blurs phone numbers, IMEI and serial numbers, messages, names, emails, addresses, Wi‑Fi names and IP addresses in this window, so it's safe to screenshot or share. Point at a blurred item to read it. Also ${mod} + Shift + P. Phone screenshots have their own switch in Screenshot below`,
-        makeSwitch(ctx.privacyBlur.get(), (v) => ctx.privacyBlur.set(v))),
+    return [
+      card("Reading",
+        row("Text size", "Makes text, icons and buttons bigger together", select(TEXT_SIZES, a11y("text"), (v) => setA11y("text", v))),
+        row("App zoom", `Makes the whole window bigger or smaller. Also ${mod} + and ${mod} −, and ${mod} 0 to go back to 100%`,
+          select(ZOOMS.map((z) => [z, z === "100" ? "100% (default)" : z + "%"]), ZOOMS.includes(a11y("zoom")) ? a11y("zoom") : "100", (v) => setA11y("zoom", v))),
+        row("Bold text", "Thicker letters everywhere", sw("bold")),
+        row("Plain font", "The computer's own font instead of Poppins. Some people find it easier to read", sw("font", "plain", "poppins")),
+        row("High contrast", "Darker text, visible edges around cards and buttons, solid backgrounds", select(FOLLOW, a11y("contrast"), (v) => setA11y("contrast", v))),
+        row("Underline links", "So links stand out without relying on colour", sw("links"))),
+      card("Buttons and keyboard",
+        row("Button size", "Smaller buttons leave more room for everything else", select(BUTTON_SIZES, a11y("buttons"), (v) => setA11y("buttons", v))),
+        row("Icon buttons", "Buttons show an icon instead of words. Point at a button, or move to it with Tab, to see its name. Buttons with no matching icon keep their words", sw("icons")),
+        row("Strong focus outline", "A thick, bright ring around whatever the keyboard is on. Move with Tab and Shift + Tab", sw("focus"))),
+      card("Motion and privacy",
+        row("Reduce motion", "No sliding, fading or pulsing. Loading circles still turn, slowly", select(FOLLOW, a11y("motion"), (v) => setA11y("motion", v))),
+        ctx.privacyBlur && row("Blur personal data", `Blurs phone numbers, IMEI and serial numbers, messages, names, emails, addresses, Wi‑Fi names and IP addresses in this window, so it's safe to screenshot or share. Point at a blurred item to read it. Also ${mod} + Shift + P. Phone screenshots have their own switch in Settings › Screenshot`,
+          makeSwitch(ctx.privacyBlur.get(), (v) => ctx.privacyBlur.set(v)))),
+      a11yChanged() && card(null, row("Back to defaults", "Undo every change on this page", group(action("Reset", "Resetting…", async () => resetA11y())))),
     ];
-    if (a11yChanged()) rows.push(row("Back to defaults", "Undo all the changes on this card", group(action("Reset", "Resetting…", async () => resetA11y()))));
-    return section("Accessibility", ...rows.filter(Boolean));
   }
 
-  function phoneLinkSection() {
-    const rows = [];
-    if (ctx.usbAuto) rows.push(row("Connect when a phone is plugged in", "Connects as soon as a phone's USB cable is plugged in, and to a phone already plugged in when Andromon opens",
-      makeSwitch(ctx.usbAuto.get(), (on) => ctx.usbAuto.set(on))));
-    if (ctx.adbTakeover) rows.push(row("Keep other programs off the phone", "While a phone is connected, Andromon closes adb in other programs (Android SDK, Android Studio, scrcpy) so only it uses the phone",
-      makeSwitch(ctx.adbTakeover.get(), (on) => ctx.adbTakeover.set(on))));
-    if (ctx.clipShare) rows.push(row("Share the clipboard", "Text copied on this computer can be pasted on the phone, and the other way round, while the phone is connected. Needs Andromon Companion",
-      makeSwitch(ctx.clipShare.get(), (on) => ctx.clipShare.set(on))));
-    rows.push(row("Call alerts", "Incoming calls pop up on this computer while a phone is connected",
-      makeSwitch(ctx.callAlerts.get(), (on) => { ctx.callAlerts.set(on); return on; })));
-    if (ctx.wifiAuto) rows.push(row("Connect over Wi‑Fi automatically", "Connect to a phone you've paired as soon as it appears on the network",
-      makeSwitch(ctx.wifiAuto.get(), (on) => ctx.wifiAuto.set(on))));
-    rows.push(row("Turn on the phone RAM manager automatically", "Starts its helper on the phone each time a phone connects (see the Shizuku page)",
-      makeSwitch(ctx.ramAuto.get(), (on) => ctx.ramAuto.set(on))));
+  function phonePage() {
     const copy = ctx.photoCopy(), ph = data.photo;
-    if (copy) {
-      rows.push(row("Copy new photos to this computer when the phone connects", "Over USB or Wi‑Fi. Only photos and videos that aren't in the folder yet are copied; nothing is ever deleted",
-        makeSwitch(!!ph?.on, async (on) => { const now = await copy.set(on); await refresh(); return now; })));
-      rows.push(el("div", { className: "set-row" },
-        el("div", { className: "set-text" }, el("b", { textContent: "Photo copy folder" }),
-          ph?.folder ? folder(ph.folder.path + (ph.folder.exists ? "" : "  (not found)")) : el("div", { className: "sub", textContent: "No folder chosen yet" })),
-        group(action(ph?.folder ? "Change…" : "Choose folder…", "Choosing…", () => copy.choose()))));
-    }
-    return section("Phone link", ...rows);
+    return [
+      card("Connecting",
+        ctx.usbAuto && row("Connect when a phone is plugged in", "Connects as soon as a phone's USB cable is plugged in, and to a phone already plugged in when Andromon opens",
+          makeSwitch(ctx.usbAuto.get(), (on) => ctx.usbAuto.set(on))),
+        ctx.wifiAuto && row("Connect over Wi‑Fi automatically", "Connect to a phone you've paired as soon as it appears on the network",
+          makeSwitch(ctx.wifiAuto.get(), (on) => ctx.wifiAuto.set(on))),
+        ctx.adbTakeover && row("Keep other programs off the phone", "While a phone is connected, Andromon closes adb in other programs (Android SDK, Android Studio, scrcpy) so only it uses the phone",
+          makeSwitch(ctx.adbTakeover.get(), (on) => ctx.adbTakeover.set(on)))),
+      card("While a phone is connected",
+        ctx.clipShare && row("Share the clipboard", "Text copied on this computer can be pasted on the phone, and the other way round. Needs Andromon Companion",
+          makeSwitch(ctx.clipShare.get(), (on) => ctx.clipShare.set(on))),
+        row("Call alerts", "Incoming calls pop up on this computer",
+          makeSwitch(ctx.callAlerts.get(), (on) => { ctx.callAlerts.set(on); return on; })),
+        row("Turn on the phone RAM manager automatically", "Starts its helper on the phone each time a phone connects (see the Shizuku page)",
+          makeSwitch(ctx.ramAuto.get(), (on) => ctx.ramAuto.set(on)))),
+      copy && card("Photo copy",
+        row("Copy new photos to this computer when the phone connects", "Over USB or Wi‑Fi. Only photos and videos that aren't in the folder yet are copied; nothing is ever deleted",
+          makeSwitch(!!ph?.on, async (on) => { const now = await copy.set(on); await refresh(); return now; })),
+        el("div", { className: "set-row" },
+          el("div", { className: "set-text" }, el("b", { textContent: "Photo copy folder" }),
+            ph?.folder ? folder(ph.folder.path + (ph.folder.exists ? "" : "  (not found)")) : el("div", { className: "sub", textContent: "No folder chosen yet" })),
+          group(action(ph?.folder ? "Change…" : "Choose folder…", "Choosing…", () => copy.choose())))),
+    ];
   }
 
-  function notificationsSection() {
+  function notificationsPage() {
     const n = ctx.notifs, muted = n.muted();
-    const rows = [
-      row("Phone notifications on this computer", "WhatsApp, SMS, email and the rest appear on the Notifications page, where you can answer them. Gives Andromon Companion “Notification access” on the phone",
-        makeSwitch(n.get(), (on) => { n.set(on); return on; })),
-      row("Notification pop-ups", "Show each new notification in the corner of this window, and as a system notification when Andromon is in the background",
-        makeSwitch(ctx.notifPopups.get(), (on) => { ctx.notifPopups.set(on); return on; })),
-    ];
-    if (muted.length) {
-      rows.push(row("Muted apps", "Still listed on the Notifications page, but they don't pop up. Click one to unmute it",
-        el("div", { className: "set-chips" }, ...muted.map((m) => {
-          const c = el("button", { className: "chip", type: "button", title: "Unmute", textContent: `${m.label} ✕` });
-          c.onclick = () => { n.unmute(m.pkg); render(); };
-          return c;
-        }))));
-    }
     const ta = el("textarea", { value: n.quick().join("\n"), spellcheck: false });
     ta.setAttribute("aria-label", "Quick replies, one per line");
     ta.onchange = () => { ta.value = n.setQuick(ta.value.split("\n")).join("\n"); toast("Quick replies saved"); };
-    rows.push(row("Quick replies", "Ready-made answers offered under a notification. One per line, up to 12", ta));
-    return section("Notifications", ...rows);
+    return [
+      card("On this computer",
+        row("Phone notifications on this computer", "WhatsApp, SMS, email and the rest appear on the Notifications page, where you can answer them. Gives Andromon Companion “Notification access” on the phone",
+          makeSwitch(n.get(), (on) => { n.set(on); return on; })),
+        row("Notification pop-ups", "Show each new notification in the corner of this window, and as a system notification when Andromon is in the background",
+          makeSwitch(ctx.notifPopups.get(), (on) => { ctx.notifPopups.set(on); return on; }))),
+      muted.length && card("Muted apps",
+        row(`${muted.length} muted`, "Still listed on the Notifications page, but they don't pop up. Click one to unmute it",
+          el("div", { className: "set-chips" }, ...muted.map((m) => {
+            const c = el("button", { className: "chip", type: "button", title: "Unmute", textContent: `${m.label} ✕` });
+            c.onclick = () => { n.unmute(m.pkg); render(); };
+            return c;
+          })))),
+      card("Quick replies", row("Ready-made answers", "Offered under a notification that can be answered. One per line, up to 12", ta)),
+    ];
   }
 
-  function screenshotSection() {
-    const t = ctx.shot, p = t.get();
-    return section("Screenshot",
-      row("Picture format", "PNG keeps every pixel; JPEG and WebP make smaller files", select(t.FORMAT, p.format, (v) => t.set({ format: v }))),
-      row("Picture size", "A smaller picture is quicker to share", select(t.SCALE, String(p.scale), (v) => t.set({ scale: Number(v) }))),
-      row("Clean status bar", "For the capture only, the phone shows 12:00, a full battery and no notification icons", makeSwitch(p.clean, (on) => { t.set({ clean: on }); return on; })),
-      row("Copy each screenshot", "Puts the picture on this computer's clipboard as soon as it is taken", makeSwitch(p.copy, (on) => { t.set({ copy: on }); return on; })),
-      row("Save each screenshot", "Saves the file as soon as it is taken (see Saving files for where)", makeSwitch(p.save, (on) => { t.set({ save: on }); return on; })),
-      row("Blur personal data", "Hides phone numbers, IMEI, messages, names, emails, addresses and Wi‑Fi names in screenshots and in the mirror's saved or copied frames. Only text Android can read out is found: pictures, games and some web pages aren't covered", makeSwitch(p.blur, (on) => { t.set({ blur: on }); return on; })));
-  }
-
-  function shellSection() {
-    const t = ctx.shell, p = t.get();
-    return section("ADB shell",
-      row("Wrap long lines", "Off keeps each line on one row and scrolls sideways", makeSwitch(p.wrap, (on) => { t.set({ wrap: on }); return on; })),
-      row("Text size", "The size of the output text", select(t.SIZE, p.size, (v) => t.set({ size: v }))),
-      row("Show the time of each command", "Next to how long it took", makeSwitch(p.times, (on) => { t.set({ times: on }); return on; })),
-      row("Follow new output", "Scroll to the newest command's answer by itself", makeSwitch(p.follow, (on) => { t.set({ follow: on }); return on; })));
-  }
-
-  function wifiSection() {
+  function wifiPage() {
     const w = data.wifi, m = ctx.wifiMethod, method = w?.method || "auto";
-    return section("Wi‑Fi transfer",
+    return [card(null,
       row("Transfer method", m.NOTES[method] || "", select(m.NAMES, method, async (v) => { await api.wifi.setMethod(v); await refresh(); })),
       el("div", { className: "set-row" },
         el("div", { className: "set-text" }, el("b", { textContent: "Received files go to" }), folder(w?.saveDir)),
-        group(action("Open", "Opening…", () => api.wifi.openFolder()), action("Change…", "Choosing…", () => api.wifi.chooseFolder()))));
+        group(action("Open", "Opening…", () => api.wifi.openFolder()), action("Change…", "Choosing…", () => api.wifi.chooseFolder()))))];
   }
 
-  function mirrorSection() {
+  function mirrorPage() {
     const m = ctx.mirror, p = m.get();
-    return section("Screen mirror",
-      row("Picture quality", "Used each time mirroring starts. Lower quality is smoother on a slow link", select(m.QUALITY, p.quality, (v) => m.set({ quality: v }))),
-      row("Show", "The phone's screen, or one of its cameras (Android 12 and newer)", select(m.SOURCE, p.source, (v) => m.set({ source: v }))),
-      row("Play the phone's sound here", "Android 11 and newer. With a camera, the microphone is used", makeSwitch(p.audio, (on) => { m.set({ audio: on }); return on; })),
-      row("Turn the phone's screen off while mirroring", "The phone keeps working; only its display goes dark", makeSwitch(p.screenOff, (on) => { m.set({ screenOff: on }); return on; })),
-      row("Frame rate", "A lower limit saves the phone's battery", select(m.FPS, String(p.fps), (v) => m.set({ fps: Number(v) }))),
-      row("Video format", "H.265 needs a phone and a computer that both support it; otherwise H.264 is used", select(m.CODEC, p.codec, (v) => m.set({ codec: v }))),
-      row("Show touches on the phone", "Draws a dot on the phone's screen wherever it is touched while mirroring", makeSwitch(p.touches, (on) => { m.set({ touches: on }); return on; })),
-      row("Keep the phone awake", "The phone's screen doesn't time out while mirroring", makeSwitch(p.awake, (on) => { m.set({ awake: on }); return on; })),
-      row("Lock the phone when mirroring stops", "Turns the phone's screen off as soon as mirroring ends", makeSwitch(p.lockOnStop, (on) => { m.set({ lockOnStop: on }); return on; })),
-      row("Copy from the phone automatically", "Text copied on the phone lands in this computer's clipboard", makeSwitch(p.clipboard, (on) => { m.set({ clipboard: on }); return on; })),
-      // Keyboard shortcuts for the controls while mirroring (./shortcuts.js); folded away until wanted.
-      el("details", { className: "sc-details" },
-        el("summary", {}, el("b", { textContent: "Keyboard shortcuts" }), el("span", { className: "sub", textContent: " · keys that press the mirror's controls; they don't reach the phone" })),
-        shortcutEditor({ el, toast })));
+    const sw = (k) => makeSwitch(p[k], (on) => { m.set({ [k]: on }); return on; });
+    return [
+      card("Picture",
+        row("Picture quality", "Used each time mirroring starts. Lower quality is smoother on a slow link", select(m.QUALITY, p.quality, (v) => m.set({ quality: v }))),
+        row("Show", "The phone's screen, or one of its cameras (Android 12 and newer)", select(m.SOURCE, p.source, (v) => m.set({ source: v }))),
+        row("Frame rate", "A lower limit saves the phone's battery", select(m.FPS, String(p.fps), (v) => m.set({ fps: Number(v) }))),
+        row("Video format", "H.265 needs a phone and a computer that both support it; otherwise H.264 is used", select(m.CODEC, p.codec, (v) => m.set({ codec: v })))),
+      card("While mirroring",
+        row("Play the phone's sound here", "Android 11 and newer. With a camera, the microphone is used", sw("audio")),
+        row("Copy from the phone automatically", "Text copied on the phone lands in this computer's clipboard", sw("clipboard")),
+        row("Show touches on the phone", "Draws a dot on the phone's screen wherever it is touched while mirroring", sw("touches")),
+        row("Keep the phone awake", "The phone's screen doesn't time out while mirroring", sw("awake")),
+        row("Turn the phone's screen off while mirroring", "The phone keeps working; only its display goes dark", sw("screenOff")),
+        row("Lock the phone when mirroring stops", "Turns the phone's screen off as soon as mirroring ends", sw("lockOnStop"))),
+      // Keyboard shortcuts for the controls while mirroring (./shortcuts.js).
+      card("Keyboard shortcuts",
+        el("div", { className: "sub set-note", textContent: "Keys that press the mirror's controls. They don't reach the phone." }),
+        shortcutEditor({ el, toast })),
+    ];
   }
 
-  function savingSection() {
+  function screenshotPage() {
+    const t = ctx.shot, p = t.get();
+    const sw = (k) => makeSwitch(p[k], (on) => { t.set({ [k]: on }); return on; });
+    return [
+      card("Picture",
+        row("Picture format", "PNG keeps every pixel; JPEG and WebP make smaller files", select(t.FORMAT, p.format, (v) => t.set({ format: v }))),
+        row("Picture size", "A smaller picture is quicker to share", select(t.SCALE, String(p.scale), (v) => t.set({ scale: Number(v) }))),
+        row("Clean status bar", "For the capture only, the phone shows 12:00, a full battery and no notification icons", sw("clean"))),
+      card("After each screenshot",
+        row("Copy each screenshot", "Puts the picture on this computer's clipboard as soon as it is taken", sw("copy")),
+        row("Save each screenshot", "Saves the file as soon as it is taken (Settings › Saving files says where)", sw("save"))),
+      card("Privacy",
+        row("Blur personal data", "Hides phone numbers, IMEI, messages, names, emails, addresses and Wi‑Fi names in screenshots and in the mirror's saved or copied frames. Only text Android can read out is found: pictures, games and some web pages aren't covered", sw("blur"))),
+    ];
+  }
+
+  function shellPage() {
+    const t = ctx.shell, p = t.get();
+    const sw = (k) => makeSwitch(p[k], (on) => { t.set({ [k]: on }); return on; });
+    return [card(null,
+      row("Wrap long lines", "Off keeps each line on one row and scrolls sideways", sw("wrap")),
+      row("Text size", "The size of the output text", select(t.SIZE, p.size, (v) => t.set({ size: v }))),
+      row("Show the time of each command", "Next to how long it took", sw("times")),
+      row("Follow new output", "Scroll to the newest command's answer by itself", sw("follow")))];
+  }
+
+  function savingPage() {
     const s = data.info?.save;
-    const rows = [
+    return [card(null,
       row("Ask where to save each file", "Screenshots, recordings and exports. When off, they go straight into the folder below",
         makeSwitch(s ? s.ask : true, async (on) => { data.info.save = await api.app.saveAsk(on); render(); return data.info.save.ask; })),
       el("div", { className: "set-row" },
         el("div", { className: "set-text" }, el("b", { textContent: "Save folder" }), folder(s?.dir), s?.ask ? el("div", { className: "sub", textContent: "Used when asking is switched off" }) : ""),
-        group(action("Open", "Opening…", () => api.app.saveOpen()), action("Change…", "Choosing…", () => api.app.saveChoose()))),
-    ];
-    return section("Saving files", ...rows);
+        group(action("Open", "Opening…", () => api.app.saveOpen()), action("Change…", "Choosing…", () => api.app.saveChoose()))))];
   }
 
   // ---------- updates: is a newer Andromon published, and get its installer ----------
@@ -350,8 +407,26 @@ export function initSettings(ctx) {
     ];
   }
 
+  function aboutPage() {
+    const a = (text, href) => el("a", { textContent: text, href, target: "_blank", rel: "noreferrer" });
+    return [
+      card("Andromon",
+        row("Version", `${pkg.version}${data.upd?.current.build ? ` (build ${data.upd.current.build})` : ""} · bundles companion app version ${ctx.companionVersion}` + (data.info ? ` · Electron ${data.info.versions.electron}` : ""), ""),
+        ...(api.updates ? updateRows() : [])),
+      card("Help improve Andromon",
+        row("Report a problem or tell us what you think", "Opens GitHub in your browser; nothing is sent until you press Submit there",
+          el("div", { className: "set-links" }, ...[["Report a bug", "bug"], ["Send feedback", "feedback"]].map(([label, kind]) => {
+            const b = el("button", { className: "btn sm", type: "button", textContent: label }); b.onclick = () => ctx.feedback?.open(kind); return b;
+          })))),
+      card("Source code and credits",
+        row("Source code", "", el("div", { className: "set-links" }, a("PC app", "https://github.com/Deshan555/Andromon_PC"), a("Android companion", "https://github.com/Deshan555/Andromon-android"))),
+        row("Credits", "ADB by Tango (ya-webadb) · screen mirroring by scrcpy · Wi‑Fi transfer speaks the LocalSend protocol · icons by Lucide · Poppins type", "")),
+    ];
+  }
+
   // ---------- this computer: the tools Andromon can use, and whether they are installed ----------
-  function computerSection() {
+  const NEEDED = (it) => it.state === "missing" || it.state === "old";
+  function computerPage() {
     const sys = data.sys;
     const BADGE = { ok: ["Installed", "on"], old: ["Too old", "warn"], missing: ["Not installed", "warn"], optional: ["Optional", "neutral"], unknown: ["Can't tell", "neutral"] };
     const rows = !sys ? [row("Checking this computer…", "", "")] : sys.items.map((it) => {
@@ -369,10 +444,10 @@ export function initSettings(ctx) {
         group(...buttons));
     });
     rows.push(row("Check again", "After installing something, look for it again", group(action("Check again", "Checking…", async () => { data.sys = await api.system.requirements(true); }))));
-    return section("This computer", ...rows);
+    return [card(null, ...rows)];
   }
 
-  function downloadsSection() {
+  function downloadsPage() {
     const { rv, fd, uad, info } = data;
     const size = (n) => (n ? ` · ${fmtSize(n)} on this computer` : "");
     const rows = [];
@@ -396,54 +471,142 @@ export function initSettings(ctx) {
       dlAction("uad", uad ? "Update" : "Download", () => ctx.uad.update())));
     rows.push(dlRow("", "Built into Andromon", [source("scrcpy", "https://github.com/Genymobile/scrcpy"), source("Andromon Companion", "https://github.com/Deshan555/Andromon-android")],
       `Screen mirroring helper ${ctx.scrcpyVersion} · companion app ${ctx.companionVersion}. Nothing to download`));
-    if (api.app) rows.push(row("Andromon's data folder", "Settings, paired phones and everything listed above", group(action("Open folder", "Opening…", () => api.app.openData()))));
-    return section("Downloads and sources", ...rows);
+    return [
+      card("Downloads", ...rows),
+      api.app && card("Andromon's data", row("Data folder", "Settings, paired phones and everything listed above", group(action("Open folder", "Opening…", () => api.app.openData())))),
+    ];
+  }
+
+  // ---------- the categories, as the home page lists them ----------
+  // status() puts a short word at the end of the row: [text, "good" | "warn" | ""].
+  const PAGES = [
+    { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme and the sidebar", icon: () => svg(ICONS.moon), build: appearancePage },
+    { group: "This app", id: "accessibility", title: "Accessibility", sub: "Text size, zoom, contrast, motion and blur", icon: () => svg(ICONS.accessibility), build: accessibilityPage,
+      status: () => (a11yChanged() ? ["Changed", ""] : null) },
+    { group: "This app", id: "saving", title: "Saving files", sub: "Where screenshots, recordings and exports go", icon: () => svg(ICONS.folder), build: savingPage, when: () => !!api.app },
+    { group: "Phone", id: "phone", title: "Phone link", sub: "Connecting, clipboard, call alerts and photo copy", icon: borrow("#connectBtn svg", ICONS.monitor), build: phonePage },
+    { group: "Phone", id: "notifications", title: "Notifications", sub: "Pop-ups, muted apps and quick replies", icon: borrow('#nav [data-view="notifs"] svg', ICONS.info), build: notificationsPage,
+      status: () => (ctx.notifs.get() ? null : ["Off", ""]) },
+    { group: "Phone", id: "wifi", title: "Wi‑Fi transfer", sub: "How files travel and where they arrive", icon: borrow('#nav [data-view="wifi"] svg', ICONS.folder), build: wifiPage, when: () => !!api.wifi },
+    { group: "Tools", id: "mirror", title: "Screen mirror", sub: "Picture, sound and keyboard shortcuts", icon: borrow('#nav [data-view="mirror"] svg', ICONS.monitor), build: mirrorPage },
+    { group: "Tools", id: "screenshot", title: "Screenshot", sub: "Format, size, copy and save, personal data blur", icon: borrow('#nav [data-view="screen"] svg', ICONS.monitor), build: screenshotPage },
+    { group: "Tools", id: "shell", title: "ADB shell", sub: "Line wrapping, text size and timing", icon: borrow('#nav [data-view="shell"] svg', ICONS.monitor), build: shellPage },
+    { group: "Tools", id: "downloads", title: "Downloads and sources", sub: "ReVanced, F-Droid and the debloat list", icon: borrow("#dlBtn svg", ICONS.folder), build: downloadsPage,
+      status: () => (downloading() ? ["Downloading", ""] : null) },
+    { group: "System", id: "computer", title: "This computer", sub: "adb and the other tools Andromon uses", icon: () => svg(ICONS.monitor), build: computerPage, when: () => !!api.system,
+      status: () => { const n = data.sys?.items.filter(NEEDED).length; return n ? [`${n} missing`, "warn"] : null; } },
+    { group: "System", id: "about", title: "About and updates", sub: "Version, updates, feedback and credits", icon: () => svg(ICONS.info), build: aboutPage,
+      status: () => (data.upd?.last?.available ? ["Update available", "good"] : null) },
+  ];
+  const pages = () => PAGES.filter((p) => !p.when || p.when());
+  const pageOf = (id) => pages().find((p) => p.id === id);
+
+  // ---------- the page: home (categories), search results, or one category ----------
+  let page = null;      // the open category, or null for the home page
+  let pending = null;   // a category asked for by show("settings/<id>"), opened by load()
+  let toList = true;    // Settings clicked in the sidebar: load() shows the list of categories
+  let query = "";
+  // Only the sidebar's Settings button goes back to the list. The app also re-shows the open page by
+  // itself (a phone connecting or disconnecting), and that keeps the category that is open.
+  $("nav").querySelector('[data-view="settings"]')?.addEventListener("click", () => { toList = true; }, true);
+  const search = el("input", { type: "search", placeholder: "Search settings", spellcheck: false });
+  search.setAttribute("aria-label", "Search settings");
+  search.oninput = () => { query = search.value; render(); };
+  search.onkeydown = (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; query = ""; render(); } };
+  const searchBar = el("div", { className: "toolbar set-search" }, search);
+  const body = el("div");
+  $("settingsRoot").replaceChildren(searchBar, body);
+
+  const navRow = (p) => {
+    const st = p.status?.();
+    const b = el("button", { className: "set-nav", type: "button" },
+      el("span", { className: "set-ic" }, p.icon()),
+      el("span", { className: "set-text" }, el("b", { textContent: p.title }), el("span", { className: "sub", textContent: p.sub })),
+      st ? el("span", { className: "chip" + (st[1] ? " " + st[1] : ""), textContent: st[0] }) : "",
+      el("span", { className: "set-chev" }, svg(ICONS.next)));
+    b.dataset.page = p.id;
+    b.onclick = () => go(p.id);
+    return b;
+  };
+
+  function home() {
+    const list = pages();
+    const groups = [...new Set(list.map((p) => p.group))];
+    return [el("div", { className: "set-home" }, ...groups.map((g) => card(g, ...list.filter((p) => p.group === g).map(navRow))))];
+  }
+
+  // Every option whose name or description has the words typed, under the category it is on.
+  function results() {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = (text) => { const t = text.toLowerCase(); return words.every((w) => t.includes(w)); };
+    const found = [];
+    for (const p of pages()) {
+      const rows = p.build().filter(Boolean).flatMap((c) => {
+        const all = [...c.querySelectorAll(":scope > .set-row")];
+        return hit(c.querySelector(":scope > h2")?.textContent || "") ? all : all.filter((r) => hit(r.querySelector(".set-text")?.textContent || r.textContent));
+      });
+      if (rows.length || hit(`${p.title} ${p.sub} ${p.group}`)) found.push(card(null, navRow(p), ...rows));
+    }
+    return found.length ? [el("div", { className: "set-results" }, ...found)]
+      : [el("div", { className: "card empty", textContent: `No settings match “${query.trim()}”.` })];
+  }
+
+  // The header shows the category's name with a back button, like the companion's Settings pages.
+  function heading(p) {
+    const title = $("title");
+    if (!p) {
+      title.classList.remove("set-sub");
+      title.replaceChildren("Settings");
+      document.title = "Settings · Andromon";
+      return;
+    }
+    const back = el("button", { className: "set-back", type: "button", title: "Back to Settings" }, svg(ICONS.back));
+    back.setAttribute("aria-label", "Back to Settings");
+    back.onclick = () => go(null);
+    title.classList.add("set-sub");
+    title.replaceChildren(back, el("span", { textContent: p.title }));
+    document.title = `${p.title} · Settings · Andromon`;
   }
 
   function render() {
-    const modes = el("div", { className: "set-seg" }, ...MODES.map(([id, label]) => {
-      const b = el("button", { className: "btn sm" + (mode() === id ? " primary" : ""), type: "button", textContent: label });
-      b.setAttribute("aria-pressed", String(mode() === id));
-      b.onclick = () => setMode(id);
-      return b;
-    }));
-    const swatches = el("div", { className: "set-themes" }, ...THEMES.map((t) => {
-      const b = el("button", { className: "set-theme" + (accent() === t.id ? " on" : ""), type: "button", title: t.label },
-        el("i", { style: `background: linear-gradient(135deg, ${t.colors[0]}, ${t.colors[1]})` }), el("span", { textContent: t.label }));
-      b.setAttribute("aria-pressed", String(accent() === t.id));
-      b.onclick = () => setAccent(t.id);
-      return b;
-    }));
-    const parts = [
-      section("Appearance",
-        row("Mode", "Light, dark, or the same as this computer", modes),
-        row("Colour theme", "The accent colour of cards, highlights and the logo", swatches),
-        row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; }))),
-    ];
-    parts.push(accessibilitySection());
-    parts.push(phoneLinkSection(), notificationsSection());
-    parts.push(mirrorSection());
-    parts.push(screenshotSection());
-    parts.push(shellSection());
-    if (api.wifi) parts.push(wifiSection());
-    if (api.app) parts.push(savingSection());
-    if (api.system) parts.push(computerSection());
-    parts.push(downloadsSection());
-    const a = (text, href) => el("a", { textContent: text, href, target: "_blank", rel: "noreferrer" });
-    parts.push(section("About",
-      row("Andromon", `Version ${pkg.version}${data.upd?.current.build ? ` (build ${data.upd.current.build})` : ""} · bundles companion app version ${ctx.companionVersion}` + (data.info ? ` · Electron ${data.info.versions.electron}` : ""), ""),
-      ...(api.updates ? updateRows() : []),
-      row("Help improve Andromon", "Report a problem or tell us what you think. Opens GitHub in your browser; nothing is sent until you press Submit there",
-        el("div", { className: "set-links" }, ...[["Report a bug", "bug"], ["Send feedback", "feedback"]].map(([label, kind]) => {
-          const b = el("button", { className: "btn sm", type: "button", textContent: label }); b.onclick = () => ctx.feedback?.open(kind); return b;
-        }))),
-      row("Source code", "", el("div", { className: "set-links" }, a("PC app", "https://github.com/Deshan555/Andromon_PC"), a("Android companion", "https://github.com/Deshan555/Andromon-android"))),
-      row("Credits", "ADB by Tango (ya-webadb) · screen mirroring by scrcpy · Wi‑Fi transfer speaks the LocalSend protocol · icons by Lucide · Poppins type", "")));
-    $("settingsRoot").replaceChildren(...parts);
+    const p = page && pageOf(page);
+    if (!p) page = null;
+    searchBar.hidden = !!p;
+    if (!panel.hidden) heading(p);
+    body.replaceChildren(...(p ? p.build().filter(Boolean) : query.trim() ? results() : home()));
     showLive();
   }
 
+  // Open a category (or the home page with null), and put the keyboard where the person would expect it.
+  function go(id) {
+    const from = page;
+    page = id;
+    if (id) { query = ""; search.value = ""; }
+    render();
+    scrollTo({ top: 0 });
+    if (id) $("title").querySelector(".set-back")?.focus({ preventScroll: true });
+    else if (from) body.querySelector(`.set-nav[data-page="${from}"]`)?.focus({ preventScroll: true });
+  }
+  // Escape or Alt + ← goes back from a category to the list, unless something else is using the key.
+  addEventListener("keydown", (e) => {
+    if (panel.hidden || !page || e.defaultPrevented) return;
+    const backKey = (e.key === "Escape" && !e.altKey && !e.metaKey && !e.ctrlKey) || (e.key === "ArrowLeft" && e.altKey);
+    if (!backKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+    if (document.querySelector(".modal:not([hidden]), .dd-menu:not([hidden])")) return;
+    e.preventDefault(); go(null);
+  });
+
   setRail(get("andromon.sidebar") === "rail");
   ready = true;
-  return { load: () => { render(); refresh(); }, setRail, isRail };
+  return {
+    // Shown from the sidebar: the list of categories. Shown with show("settings/<id>"): that category.
+    load: () => {
+      if (pending) page = pageOf(pending) ? pending : null;
+      else if (toList) { page = null; query = ""; search.value = ""; }
+      pending = null; toList = false;
+      render(); refresh();
+    },
+    open: (id) => { pending = id; },
+    setRail, isRail,
+  };
 }

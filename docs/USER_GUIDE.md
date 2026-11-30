@@ -351,19 +351,22 @@ Runs any `adb shell` command and shows its output. The chips under the box are r
 
 ![Settings](screenshots/settings.png)
 
-| Section | Option | What it does |
+Settings opens on a list of categories in four groups, like the companion app's Settings. Click a category to open its page; the back button next to the title, or Escape, returns to the list. **Search settings** at the top finds an option on any page, and you can change it right there in the results. A word at the end of a row says when something needs a look, such as **Update available** or **1 missing**. A **Change in Settings** button on another page opens the right category directly.
+
+| Group | Category | What is in it |
 |---|---|---|
-| **Appearance** | Mode | Light, dark, or the same as the computer. |
-| | Colour theme | Lime, Ocean, Sunset, Violet or Graphite: the colour of highlights, cards and the logo. |
-| | Collapse the sidebar | Shows only icons (also Ctrl/⌘ + B). |
-| **Phone link** | Connect when a phone is plugged in | Connects without a click when a phone's cable is plugged in, and to a phone already plugged in when Andromon opens. A phone you disconnect yourself isn't connected again until it is unplugged. |
-| | Keep other programs off the phone | Desktop app. While a phone is connected, closes adb run by other programs (Android SDK, Android Studio, scrcpy, a terminal) and keeps closing it if it starts again. Never closes a browser (a WebADB tab is named so you can close it) or another copy of Andromon. Turn it off if you use Android Studio or `adb` alongside Andromon. |
-| | Call alerts | Incoming calls pop up on the computer. |
-| | Notification pop-ups | A pop-up for each new phone notification (when Notifications is on). |
-| | Connect over Wi‑Fi automatically | Connects to a paired phone as soon as it appears on the network. |
-| **Screen mirror** | Picture quality, Show, sound, screen off, frame rate | The defaults used each time mirroring starts; the same choices as on the mirror page. |
-| **Saving files** | Ask where to save each file | On: a save window for every screenshot, recording and export. Off: files go straight into one folder you choose. |
-| **Downloads and sources** | ReVanced tools, F-Droid catalogue, debloat list | What has been downloaded, from where and how large; update or remove each. |
+| **This app** | Appearance | Mode (light, dark or the same as the computer), colour theme (Lime, Ocean, Sunset, Violet or Graphite), Collapse the sidebar (also Ctrl/⌘ + B). |
+| | Accessibility | Reading: text size, app zoom, bold text, plain font, high contrast, underline links. Buttons and keyboard: button size, icon buttons, strong focus outline. Motion and privacy: reduce motion, Blur personal data. |
+| | Saving files | Desktop app. Ask where to save each file, or save straight into one folder you choose. |
+| **Phone** | Phone link | Connecting: connect when a phone is plugged in, connect over Wi‑Fi automatically, keep other programs off the phone (desktop app). While a phone is connected: share the clipboard, call alerts, the phone RAM manager. Photo copy: copy new photos when the phone connects, and the folder. |
+| | Notifications | Phone notifications on this computer, pop-ups, muted apps and quick replies. |
+| | Wi‑Fi transfer | Desktop app. The transfer method, and where received files go. |
+| **Tools** | Screen mirror | Picture: quality, screen or camera, frame rate, video format. While mirroring: sound, clipboard, touches, keep awake, screen off, lock when it stops. Keyboard shortcuts. |
+| | Screenshot | Picture format and size, clean status bar, copy or save each screenshot, blur personal data. |
+| | ADB shell | Line wrapping, text size, command times, follow new output. |
+| | Downloads and sources | ReVanced tools, F-Droid catalogue and debloat list: what has been downloaded, from where and how large; update or remove each. Also opens Andromon's data folder. |
+| **System** | This computer | Desktop app. adb and the other tools Andromon uses, whether each is installed, and Install or Get it buttons. |
+| | About and updates | Version, update check and download, Report a bug and Send feedback, source code and credits. |
 
 Settings are stored on this computer only.
 

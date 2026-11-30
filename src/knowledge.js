@@ -215,10 +215,10 @@ const PAGES = {
   },
   settings: {
     name: "Settings",
-    intro: "Every option of Andromon in one place.",
-    how: ["Appearance: light or dark, the colour theme, the sidebar.", "Each tool has its own section here: Phone link, Notifications, Screen mirror, Screenshot, ADB shell, Wi‑Fi transfer.", "Saving files decides whether Andromon asks where each file goes.", "Downloads and sources lists what Andromon has downloaded, where from, and lets you update or remove it.", "About shows the version and checks for updates."],
-    tips: ["Changes apply at once; there is no Save button."],
-    tour: [["#settingsRoot .card:nth-child(1)", "Appearance", "Mode, colour theme and sidebar."], ["#settingsRoot .card:nth-child(2)", "Phone link", "What happens when a phone connects."], ["#settingsRoot .card:nth-child(4)", "Screen mirror", "The options the mirror page uses."], ["#settingsRoot .card:last-child", "About", "Version, updates and credits."]],
+    intro: "Every option of Andromon in one place, sorted into categories like the companion's Settings.",
+    how: ["Click a category to open its page; the back button next to the title (or Escape) returns to the list.", "This app: Appearance, Accessibility and Saving files.", "Phone: Phone link, Notifications and Wi‑Fi transfer.", "Tools: Screen mirror, Screenshot, ADB shell, and Downloads and sources.", "System: This computer (adb and the other tools Andromon uses) and About and updates.", "Type in Search settings to find an option on any page and change it right there."],
+    tips: ["Changes apply at once; there is no Save button.", "A word at the end of a row says something needs a look, such as Update available or 1 missing.", "“Change in Settings” on another page opens the right category directly."],
+    tour: [[".set-search", "Search settings", "Finds an option on any page."], ["#settingsRoot .set-home .card:nth-child(1)", "This app", "Appearance, accessibility and where files are saved."], ["#settingsRoot .set-home .card:nth-child(2)", "Phone", "What happens when a phone connects, notifications and Wi‑Fi transfer."], ["#settingsRoot .set-home .card:nth-child(3)", "Tools", "Screen mirror, Screenshot, ADB shell and downloads."], ["#settingsRoot .set-home .card:last-child", "System", "This computer, and About with updates."]],
   },
 };
 

@@ -139,6 +139,32 @@
   .set-theme i { width: 40px; height: 40px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
   .set-theme.on { color: var(--text); font-weight: 500; }
   .set-theme.on i { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* Settings home (src/settings.js): the categories in group cards, each row opening its own page, like the
+     companion's Settings. A category page puts a back button next to the title in the header. */
+  .set-search input[type=search] { max-width: 480px; }
+  .set-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-home > .card, .set-results > .card { margin: 0; }
+  .set-home h2 { margin-bottom: 8px; }
+  .set-results { display: grid; gap: 16px; }
+  .set-results .set-nav { margin-bottom: 8px; }
+  .set-nav { display: flex; align-items: center; gap: 14px; width: calc(100% + 24px); margin: 0 -12px; padding: 10px 12px; border: 0; border-radius: 18px;
+    background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+  .set-nav:hover { background: var(--chip); }
+  .set-nav:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .set-nav .set-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); }
+  .set-nav svg, .set-back svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .set-nav .set-text b { display: block; font-size: 15px; font-weight: 500; }
+  .set-nav .set-text .sub { display: block; }
+  .set-nav .chip { flex: none; font-weight: 500; white-space: nowrap; }
+  .set-nav .chip.good { background: var(--good-soft); color: var(--text); }
+  .set-nav .set-chev { flex: none; display: grid; color: var(--faint); }
+  .set-nav .set-chev svg { width: 18px; height: 18px; }
+  h1.set-sub { display: flex; align-items: center; gap: 14px; }
+  .set-back { flex: none; width: 42px; height: 42px; border: 0; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
+    background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+  .set-back:hover { filter: brightness(.96); }
+  .set-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .set-note { margin: -6px 0 4px; }
   .side-foot { margin-top: 0; font-size: 11px; line-height: 1.45; color: var(--nav-icon); padding: 12px 10px 0; }
   main { background: var(--page); border-radius: 32px; padding: 26px 32px 32px; min-width: 0; transition: background .25s; }
   /* Each tool gets its own pastel, like the companion's tool screens; cards turn to glass on it. */
@@ -1152,8 +1178,6 @@
     .pr-label { display: flex; gap: 4mm; align-items: center; border: 0.3mm dashed #999; padding: 3mm; width: 80mm; } .pr-label img { width: 24mm; height: 24mm; image-rendering: pixelated; }
   }
   /* Settings › Screen mirror › Keyboard shortcuts (src/shortcuts.js) */
-  .sc-details { margin-top: 14px; border-top: 1px solid var(--chip); padding-top: 12px; }
-  .sc-details > summary { cursor: pointer; }
   .sc-list { display: grid; gap: 2px; margin-top: 10px; }
   .sc-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto auto; gap: 8px; align-items: center; padding: 4px 0; }
   .sc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
