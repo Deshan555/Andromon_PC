@@ -22,7 +22,6 @@ const { setupRequirements } = require("./requirements.js");
 const { setupRecovery } = require("./recovery.js");
 const { setupMcp } = require("./mcp.js");
 const { setupTray } = require("./tray.js");
-const { setupOllama } = require("./ollama.js");
 
 const RENDERER_DIR = path.join(__dirname, "renderer");
 const ORIGIN = "app://andromon";
@@ -368,7 +367,6 @@ function setupWifi() {
   setupRecovery(handle, { userData: app.getPath("userData"), getWindow: () => mainWindow }); // SD card recovery page (PhotoRec)
   mcp = setupMcp(handle, { readSettings, writeSettings, getWindow: () => mainWindow, version: app.getVersion(), reveal: () => trayCtl?.show() }); // Settings › AI access (MCP server)
   trayCtl = setupTray(handle, { readSettings, writeSettings, getWindow: () => mainWindow, iconDir: path.join(__dirname, "renderer", "img", "tray") }); // menu bar / tray icon
-  ollama = setupOllama(handle); // Ask your phone
   const method = (m) => (["auto", "lan", "direct"].includes(m) ? m : readSettings().wifiMethod || "auto");
   handle("wifi:status", () => ({ ...wifi.status(), method: method() }));
   handle("wifi:setMethod", (_e, m) => { if (["auto", "lan", "direct"].includes(m)) writeSettings({ wifiMethod: m }); return method(); });
@@ -411,7 +409,6 @@ function setupWifi() {
 let inspector = null; // App testing › API calls proxy (inspector.js)
 let mcp = null; // Settings › AI access: the MCP server (mcp.js)
 let trayCtl = null; // the menu bar / tray icon, and running in the background (tray.js)
-let ollama = null; // Ask your phone: the bridge to Ollama (ollama.js)
 // Started with the computer (Settings › Running in the background): open hidden, only the tray icon.
 let startHidden = false;
 let revanced = null; // ReVanced page: the patcher process (revanced.js)
@@ -840,7 +837,7 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on("before-quit", () => { mcp?.stop(); ollama?.stopAll(); stopAdbGuard(); wifi?.stop(); devnetStopAll(); inspector?.stop().catch(() => {}); revanced?.stop(); fdroid?.stop(); });
+app.on("before-quit", () => { mcp?.stop(); stopAdbGuard(); wifi?.stop(); devnetStopAll(); inspector?.stop().catch(() => {}); revanced?.stop(); fdroid?.stop(); });
 
 app.on("window-all-closed", () => {
   wifi?.stop(); // never leave a network listener running without a window to ask for consent

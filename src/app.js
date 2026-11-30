@@ -50,7 +50,6 @@ import { initSearch } from "./search.js";
 import { confirmDialog } from "./confirm.js";
 import { initWallpapers } from "./wallpapers.js";
 import { initMcp } from "./mcp.js";
-import { initAssistant } from "./assistant.js";
 import { ai } from "./ai.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
@@ -5116,23 +5115,13 @@ const mcpUi = globalThis.andromon?.mcp ? initMcp({
 // AI access (the MCP server) left on from before, while AI features are off, is stopped.
 if (!ai.on()) globalThis.andromon?.mcp?.status().then((st) => { if (st?.enabled) globalThis.andromon.mcp.setEnabled(false); }).catch(() => {});
 ai.onChange((on) => { if (!on && globalThis.andromon?.mcp) globalThis.andromon.mcp.setEnabled(false).catch(() => {}); });
-// Voice typing was removed: forget its settings and the speech model it may have downloaded.
-try { localStorage.removeItem("andromon.voice"); } catch {}
+// Voice typing and Ask your phone were removed: forget their settings, and the speech model voice typing
+// may have downloaded.
+try { localStorage.removeItem("andromon.voice"); localStorage.removeItem("andromon.assistant"); } catch {}
 globalThis.caches?.delete("transformers-cache").catch(() => {});
-// ---------- Ask your phone: a private assistant with Ollama, using the same tools (see ./assistant.js) ----------
-const assistant = mcpUi ? initAssistant({ el, toast, show, mcp: mcpUi }) : null;
-{
-  const b = $("askBtn");
-  if (b && assistant) {
-    b.title = `Ask your phone (${/Mac/.test(navigator.platform) ? "⌘J" : "Ctrl+J"}): a private assistant, with Ollama on this computer`;
-    b.addEventListener("click", () => assistant.toggle());
-    b.hidden = !assistant.isOn(); // Settings › AI features › Ask your phone
-    assistant.onChange((on) => { b.hidden = !on; });
-  } else if (b) b.hidden = true;
-}
 let searchUi = null; // Search everything (set up below), for the tray menu
 settingsUi = initSettings({
-  mcp: mcpUi, assistant,
+  mcp: mcpUi,
   privacyBlur, feedback,
   $, el, makeSwitch, fmtSize, fmtDate, busy, showError, toast, armedClick, companionVersion: COMPANION_VERSION, scrcpyVersion: SCRCPY_VERSION,
   mirror: mirrorPrefs, shot: shotPrefs, shell: shellPrefs,
@@ -5221,7 +5210,6 @@ automations = initAutomations({
       { title: settingsUi.isRail() ? "Expand the sidebar" : "Collapse the sidebar", sub: "Ctrl/⌘ + B", run: () => settingsUi.setRail(!settingsUi.isRail()), keywords: "sidebar rail menu" },
       { title: "Check for updates", sub: "About and updates", run: () => show("settings/about"), keywords: "update version new" },
       { title: "Report a bug", sub: "Opens GitHub", run: () => feedback.open("bug"), keywords: "feedback issue problem" },
-      ...(assistant?.isOn() ? [{ title: "Ask your phone", sub: "A private assistant, with Ollama on this computer", run: () => assistant.open(), keywords: "ai assistant chat ollama llm question help" }] : []),
     ],
     apps: () => {
       if (apps.length) return apps.map((a) => ({ pkg: a.pkg, label: appMeta.get(a.pkg)?.label || "" }));
@@ -5259,13 +5247,11 @@ automations = initAutomations({
     const push = async () => {
       if (!adb) { phoneOf = null; phoneName = ""; }
       else if (phoneOf !== adb) { phoneOf = adb; phoneName = (await sh("getprop ro.product.model").catch(() => "")).trim() || adb.serial; }
-      trayApi.status({ phone: phoneName, rules: automations?.activeCount() || 0, mcp: !!mcpUi?.status()?.running, mcpAvailable: !!mcpUi, assistant: !!assistant?.isOn() }).catch(() => {});
+      trayApi.status({ phone: phoneName, rules: automations?.activeCount() || 0, mcp: !!mcpUi?.status()?.running, mcpAvailable: !!mcpUi }).catch(() => {});
     };
     push(); setInterval(() => push().catch(() => {}), 5000);
-    assistant?.onChange(() => push());
     trayApi.onAction((a) => {
       if (a === "search") searchUi?.open();
-      else if (a === "assistant") { if (assistant?.isOn()) assistant.open(); else show("settings/ai"); }
       else if (a === "automations") show("automations");
       else if (a === "settings") show("settings");
       else if (a === "toggle-mcp") globalThis.andromon.mcp.setEnabled(!mcpUi?.status()?.running).then((st) => { toast(st.running ? "AI access is on" : "AI access is off"); push(); }).catch(showError);

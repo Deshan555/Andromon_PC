@@ -55,7 +55,6 @@
       "recovery.js",
       "mcp.js",
       "tray.js",
-      "ollama.js",
       "renderer/**/*",
       "!renderer/*.map"
     ],

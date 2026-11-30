@@ -11,7 +11,7 @@ const path = require("node:path");
 function setupTray(handle, { readSettings, writeSettings, getWindow, iconDir }) {
   let tray = null;
   let quitting = false;
-  let status = { phone: "", rules: 0, mcp: false, mcpAvailable: false, assistant: false };
+  let status = { phone: "", rules: 0, mcp: false, mcpAvailable: false };
   const cfg = () => {
     const s = readSettings().background || {};
     return { keep: s.keep !== false, told: !!s.told };
@@ -45,7 +45,6 @@ function setupTray(handle, { readSettings, writeSettings, getWindow, iconDir }) 
       ...(status.mcpAvailable ? [{ label: "AI access (MCP server)", type: "checkbox", checked: !!status.mcp, click: () => act("toggle-mcp") }] : []),
       { type: "separator" },
       { label: "Search everything…", accelerator: process.platform === "darwin" ? "Cmd+K" : "Ctrl+K", click: () => act("search") },
-      ...(status.assistant ? [{ label: "Ask your phone…", accelerator: process.platform === "darwin" ? "Cmd+J" : "Ctrl+J", click: () => act("assistant") }] : []),
       { label: "Automations", click: () => act("automations") },
       { type: "separator" },
       { label: "Keep running when the window is closed", type: "checkbox", checked: cfg().keep, click: (item) => { save({ keep: item.checked }); } },
@@ -90,7 +89,7 @@ function setupTray(handle, { readSettings, writeSettings, getWindow, iconDir }) 
   app.on("before-quit", () => { quitting = true; });
 
   handle("tray:status", (_e, s) => {
-    status = { phone: String(s?.phone || "").slice(0, 60), rules: Number(s?.rules) || 0, mcp: !!s?.mcp, mcpAvailable: !!s?.mcpAvailable, assistant: !!s?.assistant };
+    status = { phone: String(s?.phone || "").slice(0, 60), rules: Number(s?.rules) || 0, mcp: !!s?.mcp, mcpAvailable: !!s?.mcpAvailable };
     refresh(); return true;
   });
   // Starting with the computer: macOS and Windows, and only for the installed app (a development run would

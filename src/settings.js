@@ -263,15 +263,15 @@ export function initSettings(ctx) {
   }
 
   // ---------- AI features: the opt-in over all of them (./ai.js) ----------
-  // Off until the person turns it on here. Turning it off stops Ask your phone and AI access.
+  // Off until the person turns it on here. Turning it off stops AI access.
   function aiCard() {
     const on = ai.on();
     const turnOn = btn("Turn on AI features", "primary");
     turnOn.onclick = async () => {
       const ok = await confirmDialog({
         title: "Turn on AI features?", confirm: "Turn on", danger: false,
-        details: ["Ask your phone: a private assistant, with Ollama on this computer", "AI access: other AI apps on this computer can use the phone (off until you turn it on below)"],
-        body: "They run on this computer: nothing you ask is sent anywhere unless you point them at another computer or a cloud model yourself. You can turn them off again here at any time.",
+        details: ["AI access: AI apps on this computer can use the phone through an MCP server (off until you turn it on below)"],
+        body: "What an AI app reads from the phone goes to that app, and to its AI provider. You choose below what they may see and do, and can turn AI features off again here at any time.",
       });
       if (!ok) return;
       ai.set(true); toast("AI features are on"); render();
@@ -284,64 +284,12 @@ export function initSettings(ctx) {
       return false;
     });
     return card("AI features",
-      on ? row("AI features are on", "Ask your phone and AI access below can each be turned on or off. Off here, all of them stop and their buttons and shortcuts go away", off)
+      on ? row("AI features are on", "AI access below has its own switch. Off here, it stops", off)
         : el("div", { className: "set-row ai-optin" },
           el("div", { className: "set-text" },
             el("b", { textContent: "Off: Andromon doesn't use AI" }),
-            el("div", { className: "sub", textContent: "Turn them on to ask questions about the phone in your own words, or let AI apps you use reach the phone. Everything runs on this computer, and each feature has its own switch." })),
+            el("div", { className: "sub", textContent: "Turn them on to let AI apps you use (Claude, Cursor, LM Studio and others) reach the phone, with the tools and data you allow." })),
           turnOn));
-  }
-
-  // ---------- AI features › Ask your phone (./assistant.js) ----------
-  function assistantCard() {
-    const a = ctx.assistant;
-    if (!a) return null;
-    const keys = /Mac/.test(navigator.platform) ? "⌘J" : "Ctrl+J";
-    const on = a.isOn(), c = a.config.get();
-    const rows = [row("Ask your phone", `A private assistant: ask about the phone in your own words, and a model in Ollama answers, using the tools allowed below. Off, its button, ${keys}, its Search entry and its tray menu item are gone`,
-      makeSwitch(on, (v) => { a.setEnabled(v); render(); return v; }))];
-    if (on) {
-      // The Ollama address is checked as soon as the page shows; the model list fills in when Ollama answers.
-      const status = el("div", { className: "sub", textContent: "Checking Ollama…" });
-      const addr = el("input", { type: "text", value: c.base, spellcheck: false, className: "as-addr" });
-      addr.setAttribute("aria-label", "Ollama address");
-      const models = el("select", {}, el("option", { value: "", textContent: "Looking for models…" }));
-      models.setAttribute("aria-label", "Model"); models.disabled = true;
-      models.onchange = () => { a.config.set({ model: models.value }); toast(`Ask your phone uses ${models.value}`); };
-      const fill = async () => {
-        status.textContent = "Checking Ollama…"; models.disabled = true;
-        const r = await a.config.load();
-        if (!status.isConnected) return;
-        const tools = r.models.filter((m) => m.tools).length;
-        status.textContent = !r.ok ? r.error
-          : !r.models.length ? "Ollama is running, but has no models that can chat. In a terminal: ollama pull qwen3:8b"
-          : `Connected · ${r.models.length} model${r.models.length === 1 ? "" : "s"}, ${tools || "none"} of them can use tools${tools ? "" : " (try: ollama pull qwen3:8b)"}`;
-        models.replaceChildren(...(r.models.length ? r.models.map((m) => el("option", { value: m.name, textContent: m.label })) : [el("option", { value: "", textContent: r.ok ? "No models yet" : "Ollama not found" })]));
-        models.disabled = !r.models.length;
-        if (r.selected) models.value = r.selected;
-      };
-      const check = btn("Check");
-      check.onclick = async () => { const v = addr.value.trim() || "http://127.0.0.1:11434"; addr.value = v; a.config.set({ base: v }); busy(check, true, "Checking…"); await fill(); busy(check, false); };
-      addr.onkeydown = (e) => { if (e.key === "Enter") check.click(); };
-      setTimeout(() => { if (addr.isConnected) fill(); }, 0); // only when the page is really on screen (not for Search's list)
-      const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\/?$/i.test(c.base);
-      const open = btn("Open"); open.onclick = () => a.open();
-      rows.push(
-        el("div", { className: "set-row" },
-          el("div", { className: "set-text" }, el("b", { textContent: "Ollama address" }),
-            el("div", { className: "sub", textContent: local ? "On this computer: what you ask and what the tools find stay here" : "Another computer: what you ask and what the tools find (messages and screenshots, if allowed) are sent there" }),
-            status),
-          group(addr, check)),
-        row("Model", "The model that answers. It needs to use tools to look at the phone; bigger models answer better, but more slowly", models),
-        row("Show cloud models", "Ollama's cloud models run on ollama.com, so what you ask and what the tools find on the phone leave this computer. Off: only models on this computer are listed",
-          makeSwitch(c.cloud, (v) => { a.config.set({ cloud: v }); setTimeout(() => fill(), 50); return v; })),
-        row("Conversation memory", "How much of the conversation the model keeps in mind. More remembers longer chats and bigger tool results, but needs more of this computer's memory and is slower",
-          select([["4096", "Small (fastest)"], ["8192", "Medium"], ["16384", "Large"], ["32768", "Very large"]], String(c.ctx), (v) => a.config.set({ ctx: Number(v) }))),
-        row("Steps per question", "How many times it may use a tool for one question before it has to answer. More helps with questions that need several looks at the phone",
-          select([["4", "4"], ["8", "8"], ["12", "12"], ["20", "20"]], String(c.steps), (v) => a.config.set({ steps: Number(v) }))),
-        row("Open it", `The sparkle button at the top, or ${keys}`, group(open)));
-    }
-    return card("Ask your phone", ...rows);
   }
 
   // ---------- running in the background: the menu bar / tray icon (../tray.js) ----------
@@ -641,10 +589,10 @@ export function initSettings(ctx) {
       status: () => (downloading() ? ["Downloading", ""] : null) },
     { group: "System", id: "computer", title: "This computer", sub: "adb and the other tools Andromon uses", icon: () => svg(ICONS.monitor), build: computerPage, when: () => !!api.system,
       status: () => { const n = data.sys?.items.filter(NEEDED).length; return n ? [`${n} missing`, "warn"] : null; } },
-    // AI features: Ask your phone (src/assistant.js), and AI access, the MCP server's tools and permissions
-    // (src/mcp.js, ../mcp.js), each switched on or off here. Desktop app only.
-    { group: "System", id: "ai", title: "AI features", sub: "Off until you turn them on: Ask your phone, AI apps through MCP", icon: () => svg(ICONS.bot),
-      build: () => [aiCard(), ...(ai.on() ? [assistantCard(), ...ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() })] : [])], when: () => !!ctx.mcp && !!api.mcp,
+    // AI features: the opt-in (./ai.js), then AI access, the MCP server's tools and permissions
+    // (src/mcp.js, ../mcp.js). Desktop app only.
+    { group: "System", id: "ai", title: "AI features", sub: "Off until you turn them on: AI apps through MCP", icon: () => svg(ICONS.bot),
+      build: () => [aiCard(), ...(ai.on() ? ctx.mcp.cards({ row, card, group, btn, makeSwitch, armedClick, rerender: () => render() }) : [])], when: () => !!ctx.mcp && !!api.mcp,
       status: () => (ai.on() ? ["On", "good"] : ["Off", ""]) },
     { group: "System", id: "feedback", title: "Feedback", sub: "Report a bug or share an idea", icon: () => svg(ICONS.feedback), build: feedbackPage },
     { group: "System", id: "about", title: "About and updates", sub: "Version, updates and credits", icon: () => svg(ICONS.info), build: aboutPage,

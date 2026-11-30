@@ -279,55 +279,7 @@
   .mcp-snip { align-items: flex-start; }
   .mcp-code { margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
 
-  /* ---------- Ask your phone (src/assistant.js): a drawer on the right, under confirmations and Search ---------- */
-  .as-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 66; width: min(460px, calc(100vw - 48px)); display: flex; flex-direction: column;
-    background: var(--surface); color: var(--text); border-radius: 28px 0 0 28px; box-shadow: -18px 0 48px rgba(0,0,0,.22); padding: 18px 18px 16px; box-sizing: border-box; }
-  .as-drawer[hidden] { display: none; }
-  .as-head { display: flex; align-items: center; gap: 6px; }
-  .as-title { flex: 1; min-width: 0; display: grid; }
-  .as-title b { font-size: 17px; font-weight: 500; }
-  .as-title .sub { font-size: 12px; color: var(--muted); }
-  .as-ib { width: 36px; height: 36px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--text); cursor: pointer; }
-  .as-ib:hover { background: var(--chip); }
-  .as-ib:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .as-ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .as-bar { margin: 12px 0 0; display: flex; }
-  .set-row .as-addr { width: min(300px, 50vw); }
-  .as-bar .dd, .as-bar select { flex: 1; min-width: 0; }
-  .as-note { margin: 12px 0 0; padding: 12px 14px; border-radius: 18px; background: var(--panel-2); font-size: 13px; display: grid; gap: 6px; justify-items: start; }
-  .as-note[hidden] { display: none; }
-  .as-note.warn { background: var(--warn-soft); color: var(--warn-ink); }
-  .as-note p, .as-note ol { margin: 0; }
-  .as-note ol { padding-left: 18px; display: grid; gap: 4px; }
-  .as-perm { color: var(--muted); }
-  .as-code { border: 0; padding: 1px 8px; border-radius: 7px; background: var(--chip); color: inherit; font-family: var(--mono); font-size: 12px; cursor: copy; }
-  .as-list { flex: 1; min-height: 0; overflow-y: auto; margin: 12px -6px 0; padding: 4px 6px; display: flex; flex-direction: column; gap: 8px; }
-  .as-empty { display: grid; gap: 8px; margin: auto 0; }
-  .as-empty .sub { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
-  .as-suggest { text-align: left; border: 0; padding: 10px 14px; border-radius: 16px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
-  .as-suggest:hover:not(:disabled) { background: var(--lime-soft); }
-  .as-suggest:disabled { opacity: .5; cursor: default; }
-  .as-msg { padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-  .as-msg.you { align-self: flex-end; max-width: 85%; background: var(--ink); color: var(--on-ink); border-bottom-right-radius: 6px; white-space: pre-wrap; }
-  .as-msg.ai { align-self: flex-start; max-width: 100%; background: var(--panel-2); border-bottom-left-radius: 6px; }
-  .as-md p, .as-md ul, .as-md ol, .as-md pre { margin: 0 0 8px; }
-  .as-md > :last-child { margin-bottom: 0; }
-  .as-md ul, .as-md ol { padding-left: 20px; }
-  .as-md code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
-  .as-md pre { font-family: var(--mono); font-size: 12px; background: var(--chip); padding: 8px 10px; border-radius: 12px; white-space: pre-wrap; }
-  .as-md b { font-weight: 600; }
-  .as-step { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 0 6px; }
-  .as-step .as-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--faint); }
-  .as-step.run .as-dot { background: var(--green); animation: as-pulse 1s ease-in-out infinite; }
-  .as-step.ok .as-dot { background: var(--good-dot); }
-  .as-step.bad .as-dot { background: var(--danger); }
-  .as-step.bad { color: var(--danger); }
-  @keyframes as-pulse { 50% { opacity: .3; } }
-  .as-foot { margin: 12px 0 0; display: flex; gap: 8px; align-items: flex-end; }
   .ai-optin .btn.primary { flex: none; }
-  .as-input { flex: 1; min-width: 0; resize: none; max-height: 160px; padding: 10px 14px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--border); }
-  .as-input:focus { outline: none; box-shadow: 0 0 0 2px var(--ink); }
-  @media (max-width: 760px) { .as-drawer { width: 100vw; border-radius: 0; } }
   .wp-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   #wpRoot td.act { text-align: right; white-space: nowrap; }
   .wp-search { display: flex; align-items: center; }
@@ -1980,7 +1932,6 @@
         <!-- One icon group: search everything, connect over Wi‑Fi, quick actions (while connected), downloads (while one runs), and by cable (until connected), downloads, how this page works (the knowledge drawer), disconnect (while connected). -->
         <div class="hd-group" role="group" aria-label="Quick actions">
           <button class="dl-btn" type="button" id="searchBtn" aria-label="Search" title="Search everything: pages, settings, apps, contacts, messages and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></button>
-          <button class="dl-btn" type="button" id="askBtn" aria-label="Ask your phone" title="Ask your phone: a private assistant, with Ollama on this computer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></button>
           <button class="dl-btn" type="button" id="wifiConnectBtn" hidden title="Connect over Wi‑Fi (Wireless debugging, Android 11+)" aria-label="Connect over Wi‑Fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg></button>
           <button class="dl-btn hd-connect" type="button" id="connectBtn" title="Connect phone (USB cable)" aria-label="Connect phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></button>
           <button class="dl-btn" type="button" id="qaBtn" hidden title="Quick actions: Wi‑Fi, Bluetooth, volume, brightness and more on the phone" aria-label="Quick actions" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg></button>

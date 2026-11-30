@@ -452,7 +452,7 @@ export function initMcp(ctx) {
         row("Changes", "Reading is always allowed. Changes (tapping, typing, opening apps, sending texts) can be off, asked each time in this window, or allowed. Screen control is asked once per app for 15 minutes", modeSel),
         ...Object.entries(DATA).map(([k, [title, sub]]) => row(title, sub, sw(p.data[k], (v) => setPrefs({ data: { ...prefs().data, [k]: v } })))),
         row("Shell commands", "Run any adb shell command on the phone. Powerful: only for people who know what the commands do", sw(p.shell, (v) => setPrefs({ shell: v }))),
-        el("p", { className: "muted small", style: "margin:12px 0 0", textContent: "Always available: phone info (model, battery, storage) and the list of apps. What an AI app reads is sent to that app, and to its AI service unless the model runs on this computer. Ask your phone, the built-in assistant (Ctrl/⌘ + J), uses these same permissions." })),
+        el("p", { className: "muted small", style: "margin:12px 0 0", textContent: "Always available: phone info (model, battery, storage) and the list of apps. What an AI app reads is sent to that app, and to its AI service unless the model runs on this computer." })),
       card("Connect an AI app",
         el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Address" }), el("div", { className: "sub set-path", textContent: st.url })), group(btnOf("Copy", () => copy(st.url, "Address")))),
         el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Token" }), el("div", { className: "sub", textContent: "The password AI apps send. Keep it private" }), tokenBox), group(show, btnOf("Copy", () => copy(st.token, "Token")), renew)),
@@ -468,9 +468,5 @@ export function initMcp(ctx) {
     cards,
     hidden: () => { shown = false; },
     status: () => status,
-    // Ask your phone (./assistant.js) uses the same tools, with the same permissions and confirmations.
-    listTools,
-    callTool,
-    allowedKinds: () => { const p = prefs(); return { mode: p.mode, data: Object.keys(DATA).filter((k) => p.data[k]), shell: p.shell }; },
   };
 }
