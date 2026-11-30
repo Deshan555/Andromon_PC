@@ -22,6 +22,8 @@ import {
 } from "./pdata.js";
 import { parseIcs } from "./ics.js";
 import { createProgress } from "./progress.js";
+import { icon } from "./fileicons.js";
+import { iconButtons } from "./iconbtn.js";
 import { newLock, unlock, sealer, sealBytes, openBytes, openPieces, toBase64, fromBase64 } from "./backupcrypto.js";
 
 const FORMAT = "andromon-backup";
@@ -41,11 +43,26 @@ const PARTS = [
   ["apks", "App installers (APK files)", "lets Restore put the apps back, without their data", false],
   ["photos", "Photos and videos", "original files, one folder per album", false],
 ];
+// The page's tiles: an icon and a short line for each part.
+const PART_ICON = { contacts: "contact", messages: "message-circle", calls: "phone-call", calendar: "calendar", apps: "layout-grid", apks: "package", photos: "images" };
+const PART_NOTE = {
+  contacts: "With their photos", messages: "SMS, and MMS with attachments", calls: "Every call in and out", calendar: "Events on the phone",
+  apps: "Names, versions, where from", apks: "To put apps back, without data", photos: "Original files, by album",
+};
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} minute${m === 1 ? "" : "s"} ago`;
+  const hr = Math.round(m / 60); if (hr < 24) return `${hr} hour${hr === 1 ? "" : "s"} ago`;
+  const d = Math.round(hr / 24); if (d < 45) return d === 1 ? "yesterday" : `${d} days ago`;
+  return new Date(t).toLocaleDateString([], { dateStyle: "medium" });
+};
 class Cancelled extends Error { constructor() { super("Cancelled"); } }
 
 export function initBackup(h) {
   const { $, el, toast, showError, clearError, busy, armedClick, makeSwitch, cc, sh, shQuote, withSync, fmtSize, spinner } = h;
   const fsApi = globalThis.andromon?.backupFs || null;
+  const { iconBtn, group } = iconButtons({ el, onError: showError });
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const n = (x) => Number(x || 0).toLocaleString();
@@ -588,61 +605,88 @@ export function initBackup(h) {
       if (estimate) { est.textContent = `${n(estimate.count)} files, about ${fmtSize(estimate.bytes)} on this computer`; return; }
       est.textContent = "working out the size…";
       try {
-        if (!(await h.companionAvailable())) { est.textContent = "size unknown until the companion is installed (open Photos once)"; return; }
+        if (!(await h.companionAvailable())) { if (boxes.get("photos")?.checked) est.textContent = "size unknown until the companion is installed (open Photos once)"; return; }
         const items = await listMedia();
         estimate = { count: items.length, bytes: items.reduce((s, it) => s + (Number(it.size) || 0), 0) };
         if (boxes.get("photos")?.checked) est.textContent = `${n(estimate.count)} files, about ${fmtSize(estimate.bytes)} on this computer`;
-      } catch (e) { est.textContent = errText(e); }
+      } catch (e) { if (boxes.get("photos")?.checked) est.textContent = errText(e); }
     };
-    const parts = PARTS.map(([key, label, note]) => {
-      const box = el("input", { type: "checkbox", checked: !!opts[key] });
+    const chosenCount = el("span", { className: "bk-count" });
+    let allBtn = null;
+    const paintCount = () => {
+      const k = [...boxes.values()].filter((b) => b.checked).length;
+      chosenCount.textContent = `${k} of ${boxes.size}`;
+      if (allBtn) allBtn.textContent = k === boxes.size ? "None" : "All";
+    };
+    // What to back up: a tile per part, a real checkbox inside so keyboard and screen readers work as usual.
+    const tiles = PARTS.map(([key, label]) => {
+      const box = el("input", { type: "checkbox", className: "bk-cb", checked: !!opts[key] });
       boxes.set(key, box);
       box.onchange = () => {
         if (key === "apks" && box.checked) boxes.get("apps").checked = true;
         if (key === "apps" && !box.checked) boxes.get("apks").checked = false;
         lsSet(OPTS_KEY, Object.fromEntries([...boxes].map(([k, b]) => [k, b.checked])));
+        paintCount();
         if (key === "photos") showEstimate();
       };
-      return el("label", { className: "bk-part" }, box, el("span", {}, el("b", { textContent: label }), note ? el("span", { className: "sub", textContent: note }) : "", key === "photos" ? est : ""));
+      return el("label", { className: "bk-tile" }, box,
+        el("span", { className: "bk-ti" }, icon(PART_ICON[key])),
+        el("span", { className: "bk-tt" }, el("b", { textContent: label }), el("span", { className: "sub", textContent: PART_NOTE[key] }), key === "photos" ? est : ""),
+        el("span", { className: "bk-tick" }, icon("check")));
     });
+    allBtn = el("button", { className: "btn sm", type: "button", textContent: "All" });
+    paintCount();
+    allBtn.onclick = () => {
+      const on = ![...boxes.values()].every((b) => b.checked);
+      for (const b of boxes.values()) b.checked = on;
+      lsSet(OPTS_KEY, Object.fromEntries([...boxes].map(([k, b]) => [k, b.checked])));
+      paintCount(); showEstimate();
+    };
+
     // Lock with a password: asked each time; remembered (by the system's keychain) only when wanted,
     // which scheduled backups need.
-    const lockBox = el("input", { type: "checkbox", checked: !!lsGet(LOCK_KEY, false) });
+    let locked = !!lsGet(LOCK_KEY, false);
     const pass1 = el("input", { type: "password", className: "bk-pass", placeholder: "Password (8 characters or more)", autocomplete: "new-password" });
     const pass2 = el("input", { type: "password", className: "bk-pass", placeholder: "The same again", autocomplete: "new-password" });
     const remember = el("input", { type: "checkbox", checked: await fsApi.secretHas().catch(() => false) });
-    const passRow = el("div", { className: "bk-lock", hidden: !lockBox.checked }, pass1, pass2,
+    const passRow = el("div", { className: "bk-lock", hidden: !locked }, el("div", { className: "bk-pass2" }, pass1, pass2),
       el("label", { className: "bk-part" }, remember, el("span", {}, el("b", { textContent: "Remember it on this computer" }),
         el("span", { className: "sub", textContent: "Kept encrypted by the system's keychain; needed for backups that run by themselves" }))),
-      el("div", { className: "sub", textContent: "Without the password the backup can't be opened, by anyone. Keep it somewhere safe: it can't be recovered." }));
-    lockBox.onchange = () => { lsSet(LOCK_KEY, lockBox.checked); passRow.hidden = !lockBox.checked; };
+      el("div", { className: "sub bk-warn", textContent: "Without the password the backup can't be opened, by anyone. Keep it somewhere safe: it can't be recovered." }));
+    const lockSw = makeSwitch(locked, (v) => { locked = v; lsSet(LOCK_KEY, v); passRow.hidden = !v; if (v) setTimeout(() => pass1.focus(), 0); return v; });
     remember.onchange = () => { if (!remember.checked) fsApi.secretSet("").catch(() => {}); };
-    const sched = el("select", {}, ...[["off", "Only when I click Back up now"], ["day", "Every day"], ["week", "Every week"], ["month", "Every month"]].map(([v, t]) => el("option", { value: v, textContent: t })));
+    const sched = el("select", {}, ...[["off", "Only when I click Back up"], ["day", "Every day"], ["week", "Every week"], ["month", "Every month"]].map(([v, t]) => el("option", { value: v, textContent: t })));
     sched.value = lsGet(SCHED_KEY, "off");
     sched.onchange = () => { lsSet(SCHED_KEY, sched.value); if (sched.value !== "off") toast("The next backup runs when this phone connects and the last one is older than that"); };
+
+    // Where backups go: the folder as a chip, with change and open as icon buttons.
     const folderText = el("span", { className: "bk-path", textContent: folder ? folder.path + (folder.exists ? "" : "  (not found: choose it again)") : "No folder chosen yet" });
-    const choose = el("button", { className: "btn sm", type: "button", textContent: folder ? "Change…" : "Choose folder…" });
-    choose.onclick = async () => { try { if (await fsApi.choose("backup")) renderCard(); } catch (e) { showError(e); } };
-    const openBtn = el("button", { className: "btn sm", type: "button", textContent: "Open", hidden: !folder?.exists });
-    openBtn.onclick = () => fsApi.reveal("backup", "").catch(showError);
-    const start = el("button", { className: "btn primary", type: "button", textContent: "Back up now" });
-    const restore = el("button", { className: "btn", type: "button", textContent: "Restore from a backup…" });
+    const choose = iconBtn(folder ? "folder-open" : "folder-plus", folder ? "Change folder: where new backups are saved" : "Choose folder: where backups are saved", async () => { if (await fsApi.choose("backup")) renderCard(); });
+    const openBtn = iconBtn("arrow-right", "Open the folder: show the backups on this computer", () => fsApi.reveal("backup", ""));
+    openBtn.hidden = !folder?.exists;
+    const start = el("button", { className: "btn primary bk-go", type: "button" }, icon("archive"), el("span", { textContent: "Back up now" }));
+    const restore = el("button", { className: "btn bk-go2", type: "button" }, icon("archive-restore"), el("span", { textContent: "Restore…" }));
     restore.onclick = () => openRestore().catch(showError);
-    const status = el("div", {});
+    const status = el("div", { className: "bk-status" });
+    const setBusy = (on) => {
+      start.disabled = restore.disabled = choose.disabled = lockSw.disabled = allBtn.disabled = on;
+      for (const b of boxes.values()) b.disabled = on;
+      card.classList.toggle("bk-busy", on);
+    };
     start.onclick = async () => {
       if (job) return toast("A backup or restore is already running");
       if (autoJob) return toast("New photos are being copied right now. Try again when that has finished.");
       clearError();
       const chosen = Object.fromEntries([...boxes].map(([k, b]) => [k, b.checked]));
-      if (!Object.values(chosen).some(Boolean)) return toast("Tick what to back up first");
+      if (!Object.values(chosen).some(Boolean)) return toast("Pick what to back up first");
       let password = "";
-      if (lockBox.checked) {
+      if (locked) {
         password = pass1.value;
         if (password.length < 8) { pass1.focus(); return toast("The password needs 8 characters or more"); }
         if (password !== pass2.value) { pass2.focus(); return toast("The two passwords aren't the same"); }
       }
       try {
-        if (lockBox.checked && remember.checked) await fsApi.secretSet(password);
+        if (locked && remember.checked) await fsApi.secretSet(password);
         let f = await fsApi.get("backup");
         if (!f?.exists) f = await fsApi.choose("backup");
         if (!f) return;
@@ -656,8 +700,7 @@ export function initBackup(h) {
       const stop = el("button", { className: "btn sm", type: "button", textContent: "Cancel" });
       stop.onclick = () => { task.cancelled = true; stop.disabled = true; stop.textContent = "Stopping…"; };
       status.replaceChildren(ui.box, el("div", { className: "toolbar", style: "margin:10px 0 0" }, stop));
-      start.disabled = restore.disabled = choose.disabled = lockBox.disabled = true;
-      for (const b of boxes.values()) b.disabled = true;
+      setBusy(true);
       try {
         const { root, results } = await runBackup(chosen, ui, task);
         const bad = Object.values(results).filter((r) => !r.ok || r.warn).length;
@@ -669,38 +712,60 @@ export function initBackup(h) {
       } catch (e) { showError(e); status.append(el("p", { className: "muted", textContent: `The backup stopped: ${errText(e)}` })); stop.remove(); }
       finally {
         job = null;
-        if (start.isConnected) { start.disabled = restore.disabled = choose.disabled = lockBox.disabled = false; for (const b of boxes.values()) b.disabled = false; }
-        if (!task.cancelled) markBackedUp();
+        if (start.isConnected) setBusy(false);
+        if (!task.cancelled) { markBackedUp(); paintLast(); }
       }
     };
 
-    const autoNote = el("div", { className: "sub", id: "bkAutoNote", textContent: lastAuto });
+    // The top: this phone, when it was last backed up here, where backups go, and the two actions.
+    const lastLine = el("span", { className: "bk-last" });
+    const paintLast = () => {
+      const t = lsGet(LAST_KEY, {})[serialOf()];
+      const when = sched.value === "off" ? "" : ` · backs up by itself ${{ day: "every day", week: "every week", month: "every month" }[sched.value]}`;
+      lastLine.textContent = (t ? `Last backup ${ago(t)}` : "Not backed up to this computer yet") + when;
+    };
+    sched.addEventListener("change", paintLast);
+    paintLast();
+    const phoneName = el("span", { textContent: "this phone" });
+    phoneFacts().then((f) => { phoneName.textContent = f.model; }).catch(() => {});
+    const info = iconBtn("info", `What isn't backed up: ${NOT_INCLUDED.replace(/^Not included:\s*/, "")}`, null, { cls: "fx-ib" });
 
-    // The page is three cards: back up, restore, and what the automatic photo copy last did.
+    const autoNote = el("div", { className: "sub", id: "bkAutoNote", textContent: lastAuto });
+    const autoOn = !!(h.autoPhotosOn?.() && photoFolder);
+
     card.replaceChildren(
+      el("div", { className: "card bk-hero" },
+        el("div", { className: "bk-hero-top" },
+          el("span", { className: "bk-hero-ic" }, icon("smartphone")),
+          el("div", { className: "bk-hero-text" },
+            el("h2", {}, "Back up ", phoneName),
+            lastLine),
+          el("div", { className: "bk-hero-acts" }, restore, start)),
+        el("div", { className: "bk-folder" }, icon("folder"), folderText, group(choose, openBtn)),
+        status),
       el("div", { className: "card" },
-        el("h2", { textContent: "Back up this phone" }),
-        el("p", { className: "muted", textContent: "Saves a copy of what's ticked into a new dated folder on this computer. Nothing on the phone is changed." }),
-        el("div", { className: "bk-row" }, el("span", { className: "muted small", textContent: "Folder" }), folderText, choose, openBtn),
-        el("div", { className: "bk-parts" }, ...parts),
-        el("label", { className: "bk-part", style: "margin-top:8px" }, lockBox, el("span", {}, el("b", { textContent: "Lock with a password" }), el("span", { className: "sub", textContent: "Every file is encrypted (AES-256) before it is written" }))),
+        el("div", { className: "bk-head" }, el("h2", { textContent: "What to back up" }), chosenCount, el("span", { className: "pd-grow" }), allBtn, info),
+        el("div", { className: "bk-tiles" }, ...tiles)),
+      el("div", { className: "card bk-opts" },
+        el("div", { className: "bk-opt" }, el("span", { className: "bk-oi" }, icon("lock")),
+          el("span", { className: "bk-ot" }, el("b", { textContent: "Lock with a password" }), el("span", { className: "sub", textContent: "Every file is encrypted (AES-256) before it is written" })), lockSw),
         passRow,
-        el("div", { className: "bk-row", style: "margin-top:8px" }, el("span", { className: "muted small", textContent: "Back up by itself" }), sched,
-          el("span", { className: "sub", textContent: "when this phone connects and the last backup is older" })),
-        el("div", { className: "toolbar", style: "margin:14px 0 0" }, start),
-        status,
-        el("p", { className: "muted small", style: "margin:12px 0 0", textContent: NOT_INCLUDED })),
-      el("div", { className: "card" },
-        el("h2", { textContent: "Restore from a backup" }),
-        el("p", { className: "muted", textContent: "Choose a backup folder, see what it holds and pick the parts to put back on this phone. Only what isn't on the phone yet is added; nothing is deleted or replaced." }),
-        el("div", { className: "toolbar", style: "margin:0" }, restore)),
-      // The rule is on the Automations page and the folder in Settings › Phone link; this card says what the last copy did.
-      el("div", { className: "card" },
-        el("h2", { textContent: "Automatic photo copy" }),
-        el("p", { className: "muted", textContent: "Copies new photos and videos to this computer, for example each time the phone connects. Set it up as a rule on the Automations page." }),
-        el("div", { className: "bk-row" }, el("span", { className: "pd-grow" }, el("b", { textContent: h.autoPhotosOn?.() && photoFolder ? "On" : "Off" }),
-          el("span", { className: "sub", textContent: photoFolder ? ` Folder: ${photoFolder.path}` : " Choose its folder in Settings › Phone link." })),
-          automationsBtn(), settingsBtn()), autoNote));
+        el("div", { className: "bk-opt" }, el("span", { className: "bk-oi" }, icon("alarm-clock")),
+          el("span", { className: "bk-ot" }, el("b", { textContent: "Back up by itself" }), el("span", { className: "sub", textContent: "When this phone connects and the last backup is older" })), sched)),
+      el("div", { className: "bk-duo" },
+        el("div", { className: "card bk-mini" },
+          el("span", { className: "bk-mini-ic" }, icon("archive-restore")),
+          el("h2", { textContent: "Restore from a backup" }),
+          el("p", { className: "muted", textContent: "Pick a backup folder and the parts to put back. Only what's missing is added; nothing on the phone is deleted or replaced." }),
+          el("div", { className: "toolbar", style: "margin:auto 0 0" }, (() => { const b = el("button", { className: "btn sm", type: "button", textContent: "Choose a backup…" }); b.onclick = () => openRestore().catch(showError); return b; })())),
+        el("div", { className: "card bk-mini" },
+          el("div", { className: "bk-mini-top" }, el("span", { className: "bk-mini-ic" }, icon("images")), el("span", { className: "bk-pill" + (autoOn ? " on" : ""), textContent: autoOn ? "On" : "Off" })),
+          el("h2", { textContent: "Automatic photo copy" }),
+          el("p", { className: "muted", textContent: photoFolder ? `New photos and videos go to ${photoFolder.path}, for example each time the phone connects.` : "Copies new photos and videos to this computer. Choose its folder in Settings › Phone link." }),
+          autoNote,
+          el("div", { className: "bk-mini-acts" }, group(
+            iconBtn("timer", "Automations: set when photos are copied", () => h.showAutomations?.()),
+            iconBtn("sliders-horizontal", "Settings: change the photo folder", () => h.showSettings()))))));
     if (boxes.get("photos").checked) showEstimate();
   }
 
