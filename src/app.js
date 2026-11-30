@@ -41,6 +41,7 @@ import { initBattery } from "./battery.js";
 import { initMemory } from "./memory.js";
 import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
+import { tipFor } from "./iconbtn.js";
 import { confirmDialog } from "./confirm.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";

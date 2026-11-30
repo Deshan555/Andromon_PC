@@ -171,6 +171,10 @@
   .set-back:hover { filter: brightness(.96); }
   .set-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .set-note { margin: -6px 0 4px; }
+  /* Page tabs (src/iconbtn.js › pageTabs): one part of a page at a time */
+  .page-tabs { margin-bottom: 16px; }
+  .page-tabs .seg button { padding: 7px 18px; font-size: 14px; }
+  .page-tabs .seg button .n { margin-left: 6px; opacity: .6; font-size: 12px; }
   .side-foot { margin-top: 0; font-size: 11px; line-height: 1.45; color: var(--nav-icon); padding: 12px 10px 0; }
   main { background: var(--page); border-radius: 32px; padding: 26px 32px 32px; min-width: 0; transition: background .25s; }
   /* Each tool gets its own pastel, like the companion's tool screens; cards turn to glass on it. */
@@ -1370,6 +1374,13 @@
   .ico-tip b { display: block; font-weight: 600; }
   .ico-tip span { display: block; opacity: .82; margin-top: 2px; }
   .ico-tip[hidden] { display: none; }
+  /* The popover of icon buttons (src/iconbtn.js): small, with an arrow pointing at the button */
+  .btn-pop { max-width: 240px; padding: 6px 10px; }
+  .btn-pop b { font-weight: 500; }
+  .btn-pop::before { content: ""; position: absolute; left: var(--arrow, 50%); top: -4px; width: 8px; height: 8px; margin-left: -4px; background: inherit; transform: rotate(45deg); border-radius: 1px; }
+  .btn-pop.above::before { top: auto; bottom: -4px; }
+  @media (prefers-reduced-motion: no-preference) { .btn-pop:not([hidden]) { animation: btn-pop-in .12s ease-out; } }
+  @keyframes btn-pop-in { from { opacity: 0; transform: translateY(-2px); } }
   /* Plain font: the computer's own, often easier to read than Poppins. */
   :root[data-font="plain"] { --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   /* More contrast: darker secondary text, visible edges, solid cards. */
