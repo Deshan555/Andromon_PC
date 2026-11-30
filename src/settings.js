@@ -43,14 +43,24 @@ export function initSettings(ctx) {
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
   const mode = () => (["light", "dark"].includes(get("andromon.theme")) ? get("andromon.theme") : "system");
-  const accent = () => (THEMES.some((t) => t.id === get("andromon.accent")) ? get("andromon.accent") : "lime");
+  // The custom colour theme (Settings › Appearance › Colour theme › Custom); renderer/theme.js makes
+  // the light and dark shades from it.
+  const CUSTOM_DEFAULT = "#2bb3a3";
+  const customColor = () => (globalThis.ddAccent?.valid(get("andromon.accentColor")) ? get("andromon.accentColor") : CUSTOM_DEFAULT);
+  const accent = () => {
+    const a = get("andromon.accent");
+    return THEMES.some((t) => t.id === a) || (a === "custom" && globalThis.ddAccent) ? a : "lime";
+  };
   function setMode(m) {
     if (m === "light" || m === "dark") root.dataset.theme = m; else delete root.dataset.theme;
     set("andromon.theme", m); render();
   }
-  function setAccent(a) {
-    if (a !== "lime") root.dataset.accent = a; else delete root.dataset.accent;
-    set("andromon.accent", a); render();
+  // `quiet` applies the colours without drawing the page again (while the colour picker is open).
+  function setAccent(a, quiet) {
+    set("andromon.accent", a);
+    if (globalThis.ddAccent) globalThis.ddAccent.apply();
+    else if (a !== "lime") root.dataset.accent = a; else delete root.dataset.accent;
+    if (!quiet) render();
   }
 
   // ---------- accessibility ----------
@@ -204,6 +214,29 @@ export function initSettings(ctx) {
   };
 
   // ---------- the pages: each returns its cards ----------
+  // Custom: a swatch that opens the system colour picker. The colours change live while picking; the
+  // page is only drawn again once the picker closes, so the picker isn't taken away mid-pick.
+  function customSwatch() {
+    const preview = (c) => { const p = globalThis.ddAccent.palette(c).light; return `background: linear-gradient(135deg, ${p.lime}, ${p.green})`; };
+    const on = accent() === "custom";
+    const swatch = el("i", { style: preview(customColor()) });
+    const input = el("input", { type: "color", value: customColor() });
+    input.setAttribute("aria-label", "Custom colour theme: pick a colour");
+    const label = el("label", { className: "set-theme custom" + (on ? " on" : ""), title: on ? `Custom colour ${customColor()}. Click to change it` : "Pick your own colour" },
+      swatch, el("span", { textContent: on ? customColor().toUpperCase() : "Custom" }), input);
+    const pick = () => {
+      set("andromon.accentColor", input.value);
+      swatch.style.cssText = preview(input.value);
+      setAccent("custom", true);
+      for (const t of label.parentElement.children) t.classList.toggle("on", t === label);
+    };
+    // Choosing Custom again uses the colour picked last time, at once; the picker opens to change it.
+    input.addEventListener("click", () => { if (accent() !== "custom") pick(); });
+    input.addEventListener("input", pick);
+    input.addEventListener("change", () => { pick(); render(); });
+    return label;
+  }
+
   function appearancePage() {
     const modes = el("div", { className: "set-seg" }, ...MODES.map(([id, label]) => {
       const b = el("button", { className: "btn sm" + (mode() === id ? " primary" : ""), type: "button", textContent: label });
@@ -217,10 +250,10 @@ export function initSettings(ctx) {
       b.setAttribute("aria-pressed", String(accent() === t.id));
       b.onclick = () => setAccent(t.id);
       return b;
-    }));
+    }), globalThis.ddAccent && customSwatch());
     return [card(null,
       row("Mode", "Light, dark, or the same as this computer", modes),
-      row("Colour theme", "The accent colour of cards, highlights and the logo", swatches),
+      row("Colour theme", "The accent colour of cards, highlights and the logo. Custom uses any colour you pick; Andromon makes matching light and dark shades that keep text readable", swatches),
       row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })))];
   }
 

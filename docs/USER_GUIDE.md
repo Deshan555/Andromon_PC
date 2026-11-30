@@ -355,7 +355,7 @@ Settings opens on a list of categories in four groups, like the companion app's 
 
 | Group | Category | What is in it |
 |---|---|---|
-| **This app** | Appearance | Mode (light, dark or the same as the computer), colour theme (Lime, Ocean, Sunset, Violet or Graphite), Collapse the sidebar (also Ctrl/⌘ + B). |
+| **This app** | Appearance | Mode (light, dark or the same as the computer), colour theme (Lime, Ocean, Sunset, Violet, Graphite, or **Custom**: pick any colour and Andromon makes matching light and dark shades that keep text readable), Collapse the sidebar (also Ctrl/⌘ + B). |
 | | Accessibility | Reading: text size, app zoom, bold text, plain font, high contrast, underline links. Buttons and keyboard: button size, icon buttons, strong focus outline. Motion and privacy: reduce motion, Blur personal data. |
 | | Saving files | Desktop app. Ask where to save each file, or save straight into one folder you choose. |
 | **Phone** | Phone link | Connecting: connect when a phone is plugged in, connect over Wi‑Fi automatically, keep other programs off the phone (desktop app). While a phone is connected: share the clipboard, call alerts, the phone RAM manager. Photo copy: copy new photos when the phone connects, and the folder. |
