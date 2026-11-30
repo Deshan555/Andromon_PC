@@ -171,6 +171,40 @@
   .set-back:hover { filter: brightness(.96); }
   .set-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .set-note { margin: -6px 0 4px; }
+  /* Search everything pointed at this option (src/settings.js › open) */
+  .set-row.flash { background: var(--lime-soft); box-shadow: 0 0 0 10px var(--lime-soft); border-radius: 4px; }
+  .set-row { transition: background .4s, box-shadow .4s; }
+
+  /* ---------- Search everything: Ctrl/⌘ + K (src/search.js) ---------- */
+  .sp-field svg, .sp-ic svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sp-foot kbd { font-family: var(--font); font-size: 11px; line-height: 1.6; padding: 1px 7px; border-radius: 7px; background: var(--chip); color: var(--muted); }
+  .sp-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center; padding: 10vh 16px 16px;
+    background: rgba(10,10,12,.45); backdrop-filter: blur(4px); }
+  .sp-backdrop[hidden] { display: none; }
+  .sp { width: min(680px, 100%); max-height: 72vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px;
+    background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+  .sp-field { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .sp-field svg { width: 20px; height: 20px; }
+  .sp-field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: 17px; }
+  .sp-list { overflow-y: auto; padding: 4px 8px 8px; }
+  .sp-list:empty { display: none; }
+  .sp-gtitle { padding: 10px 12px 4px; font-size: 12px; color: var(--muted); }
+  .sp-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; cursor: pointer; }
+  .sp-item.on { background: var(--chip); }
+  .sp-item.off { opacity: .55; }
+  .sp-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--muted); font-size: 13px; font-weight: 500; }
+  .sp-item.on .sp-ic { background: var(--lime); color: var(--text); }
+  .sp-text { flex: 1; min-width: 0; display: grid; }
+  .sp-text b, .sp-text .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-text b { font-weight: 500; }
+  .sp-text .sub { font-size: 12.5px; color: var(--muted); }
+  .sp-item .chip { flex: none; }
+  .sp-status { padding: 18px 20px; text-align: center; color: var(--muted); }
+  .sp-status[hidden] { display: none; }
+  .sp-foot { display: flex; gap: 16px; padding: 10px 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .sp-foot kbd { margin-right: 2px; }
+  @media (max-width: 760px) { .sp-foot { display: none; } }
+
   /* ---------- Automations page (src/automations.js) ---------- */
   .au-bar { margin-bottom: 16px; }
   .au-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -1705,6 +1739,7 @@
         <button class="dl-btn hd-connect" type="button" id="connectBtn" title="Connect phone (USB cable)" aria-label="Connect phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></button>
         <!-- One icon group: downloads, how this page works (the knowledge drawer), disconnect (while connected). -->
         <div class="hd-group" role="group" aria-label="Quick actions">
+          <button class="dl-btn" type="button" id="searchBtn" aria-label="Search" title="Search everything: pages, settings, apps, contacts, messages and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></button>
           <button class="dl-btn" type="button" id="dlBtn" title="Downloads" aria-label="Downloads" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><b class="nbadge" id="dlBadge" hidden></b></button>
           <button class="dl-btn" type="button" id="guideBtn" title="How this page works" aria-label="How this page works" aria-expanded="false"></button>
           <button class="dl-btn" type="button" id="disconnectBtn" title="Disconnect the phone" aria-label="Disconnect the phone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg></button>

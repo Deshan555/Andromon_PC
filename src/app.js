@@ -44,6 +44,7 @@ import { initClipSync } from "./clipsync.js";
 import { initAutomations } from "./automations.js";
 import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer as onEqDrawer } from "./equalizer.js";
 import { tipFor } from "./iconbtn.js";
+import { initSearch } from "./search.js";
 import { confirmDialog } from "./confirm.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
@@ -5199,6 +5200,62 @@ automations = initAutomations({
     ram: { on: ramAuto, off: () => { try { localStorage.setItem(RAM_AUTO_KEY, "0"); } catch {} } },
   },
 });
+
+// ---------- Search everything: Ctrl/⌘ + K (see ./search.js) ----------
+{
+  // The phone's app list for search, when the Apps page hasn't loaded it.
+  let searchApps = { phone: null, list: null };
+  const prefersDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark = () => (settingsUi.mode() === "system" ? prefersDark() : settingsUi.mode() === "dark");
+  const search = initSearch({
+    el, sh, shQuote, toast, show, getAdb: () => adb,
+    pages: () => [...$("nav").querySelectorAll("button[data-view]")].map((b) => ({
+      view: b.dataset.view, title: b.querySelector("span")?.textContent || b.dataset.view,
+      icon: () => { const s = b.querySelector("svg")?.cloneNode(true); s?.classList.add("sp-svg"); return el("span", { className: "sp-ic" }, s || ""); },
+      disabled: b.disabled, why: `Connect a phone to open ${b.querySelector("span")?.textContent || "this page"}`,
+      sub: b.disabled ? "Needs a phone" : "", keywords: b.title,
+    })),
+    settings: () => [
+      ...settingsUi.pageList().map((p) => ({ page: p.id, title: p.title, sub: `Settings · ${p.sub}`, pageTitle: "Settings" })),
+      ...settingsUi.index(),
+    ],
+    actions: () => [
+      adb ? { title: "Disconnect the phone", sub: "Ends the connection", run: () => $("disconnectBtn").click(), keywords: "unplug stop" }
+        : { title: "Connect a phone", sub: "USB cable", run: () => $("connectBtn").click(), keywords: "plug usb add" },
+      { title: isDark() ? "Switch to light mode" : "Switch to dark mode", sub: "Appearance", run: () => settingsUi.setMode(isDark() ? "light" : "dark"), keywords: "theme dark light night" },
+      { title: "New automation", sub: "Automations", run: () => { automations.newRule(); show("automations"); }, keywords: "rule when trigger automate" },
+      { title: adb ? "Take a screenshot" : "Take a screenshot (needs a phone)", sub: "Screenshot page", run: () => show("screen"), disabled: !adb, why: "Connect a phone first", keywords: "capture screen picture" },
+      { title: privacyBlur.get() ? "Stop blurring personal data" : "Blur personal data", sub: "Ctrl/⌘ + Shift + P", run: () => privacyBlur.set(!privacyBlur.get()), keywords: "privacy hide pii" },
+      { title: settingsUi.isRail() ? "Expand the sidebar" : "Collapse the sidebar", sub: "Ctrl/⌘ + B", run: () => settingsUi.setRail(!settingsUi.isRail()), keywords: "sidebar rail menu" },
+      { title: "Check for updates", sub: "About and updates", run: () => show("settings/about"), keywords: "update version new" },
+      { title: "Report a bug", sub: "Opens GitHub", run: () => feedback.open("bug"), keywords: "feedback issue problem" },
+    ],
+    apps: () => {
+      if (apps.length) return apps.map((a) => ({ pkg: a.pkg, label: appMeta.get(a.pkg)?.label || "" }));
+      return searchApps.phone === adb ? searchApps.list : null;
+    },
+    warmUp: () => {
+      if (!adb || apps.length || searchApps.phone === adb) return;
+      const phone = adb; searchApps = { phone, list: null };
+      sh("pm list packages --user 0").then((out) => {
+        if (adb !== phone) return;
+        searchApps.list = pkgLines(out).map((pkg) => ({ pkg, label: appMeta.get(pkg)?.label || "" }));
+      }).catch(() => {});
+    },
+    contacts: () => contactsCache,
+    threads: () => (smsList ? threads.map((t) => ({ name: (t.people.length ? t.people : [t.address]).map((a) => nameFor(a) || a).join(", "), address: t.address, msgs: t.msgs })) : null),
+    openIn: (view, inputId, text) => { $(inputId).value = text; show(view); $(inputId).dispatchEvent(new Event("input")); },
+    openSetting: (page, title) => { settingsUi.open(page, title); show("settings"); },
+    revealFile: (path) => { filesTab.reveal(path); show("files"); },
+  });
+  const btn = $("searchBtn");
+  if (btn) {
+    const keys = /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
+    btn.title = `Search everything (${keys}): pages, settings, apps, contacts, messages and files`;
+    btn.setAttribute("aria-keyshortcuts", /Mac/.test(navigator.platform) ? "Meta+K" : "Control+K");
+    btn.addEventListener("click", () => search.open());
+  }
+}
 
 // A phone already plugged in when the app opens is connected straight away.
 autoConnectUsb().catch(console.warn);

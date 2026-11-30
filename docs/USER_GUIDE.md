@@ -66,6 +66,7 @@ The dot next to "Andromon" in the sidebar is green while a phone is connected. *
 
 - **Sidebar:** the pages, in four groups. Click a group's heading to fold it; **Developer** starts folded. Pages that need a phone are greyed out until one is connected. **Wi‑Fi transfer**, **F-Droid** and **Settings** work without a phone.
 - **Collapse** (bottom of the sidebar, or Ctrl/⌘ + B) shrinks the sidebar to icons.
+- **Search** (top right, or Ctrl/⌘ + K) finds any page, any setting and a few quick actions (connect, dark mode, blur personal data). With a phone connected it also finds its apps, contacts, messages and files. Use ↑ and ↓ to move, Enter to open, Esc to close. Picking something from the phone opens its page with the search filled in; a file opens in **Files**, in its folder.
 - **Downloads button** (the arrow at the top right) lists what Andromon is downloading or has downloaded: the ReVanced tools, the F-Droid catalogue and apps, the debloat list.
 - A **spinning circle** in the top bar means Andromon is talking to the phone.
 - Anything that deletes, removes, uninstalls, sends or changes something for good asks first, in a box that says what will happen. **Cancel**, Esc or a click outside says no; for something destructive the keyboard starts on **Cancel**, so pressing Enter by mistake does nothing. Saving changes to a contact, renaming a file and changing an automation ask too. Switches and new items don't ask: they're easy to undo.

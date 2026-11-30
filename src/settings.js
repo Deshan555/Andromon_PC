@@ -536,6 +536,22 @@ export function initSettings(ctx) {
   // ---------- the page: home (categories), search results, or one category ----------
   let page = null;      // the open category, or null for the home page
   let pending = null;   // a category asked for by show("settings/<id>"), opened by load()
+  let pendingRow = "";  // and the option to point at on it (Search everything)
+  let flash = null;     // { title, until }: that option stays lit for a moment, even if the page is drawn again
+  const flashRow = () => {
+    if (!flash || Date.now() > flash.until) return null;
+    const hit = [...body.querySelectorAll(".set-row")].find((r) => r.querySelector(".set-text > b")?.textContent === flash.title);
+    if (!hit) return null;
+    hit.classList.add("flash");
+    // The keyboard goes to the option's control, unless the person has already moved it. A moment later,
+    // so dropdowns have replaced their native <select> (src/dropdown.js); again after the page is redrawn.
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (hit.isConnected && (!a || a === document.body || a.classList.contains("dd-native")))
+        [...hit.querySelectorAll("button, select, input, textarea, a")].find((c) => c.offsetParent !== null)?.focus({ preventScroll: true });
+    }, 30);
+    return hit;
+  };
   let toList = true;    // Settings clicked in the sidebar: load() shows the list of categories
   let query = "";
   // Only the sidebar's Settings button goes back to the list. The app also re-shows the open page by
@@ -607,6 +623,7 @@ export function initSettings(ctx) {
     if (!panel.hidden) heading(p);
     body.replaceChildren(...(p ? p.build().filter(Boolean) : query.trim() ? results() : home()));
     showLive();
+    if (p) flashRow();
   }
 
   // Open a category (or the home page with null), and put the keyboard where the person would expect it.
@@ -637,8 +654,24 @@ export function initSettings(ctx) {
       else if (toList) { page = null; query = ""; search.value = ""; }
       pending = null; toList = false;
       render(); refresh();
+      if (pendingRow) {
+        flash = { title: pendingRow, until: Date.now() + 2200 }; pendingRow = "";
+        const hit = flashRow();
+        if (hit) {
+          hit.scrollIntoView({ block: "center", behavior: root.dataset.motion === "reduce" ? "auto" : "smooth" });
+          setTimeout(() => { for (const r of body.querySelectorAll(".set-row.flash")) r.classList.remove("flash"); }, 2300);
+        }
+      }
     },
-    open: (id) => { pending = id; },
+    open: (id, rowTitle = "") => { pending = id; pendingRow = rowTitle; },
+    // Search everything (./search.js): every option on every page, by name.
+    index: () => pages().flatMap((p) => p.build().filter(Boolean).flatMap((c) => [...c.querySelectorAll(".set-row")].map((r) => ({
+      page: p.id, pageTitle: p.title,
+      title: r.querySelector(".set-text > b")?.textContent || "",
+      sub: `${p.title} · ${r.querySelector(".set-text > .sub")?.textContent || ""}`,
+    })).filter((x) => x.title))),
+    pageList: () => pages().map((p) => ({ id: p.id, title: p.title, sub: p.sub })),
+    setMode, mode,
     setRail, isRail,
   };
 }
