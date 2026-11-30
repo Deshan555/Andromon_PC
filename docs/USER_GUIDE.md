@@ -165,7 +165,7 @@ A page with three cards.
 |---|---|
 | **Back up this phone** | Tick what to save: contacts, messages, call log, calendar, the list of apps, app installers, photos and videos. **Back up now** writes them into a new dated folder on the computer. Nothing on the phone is changed. |
 | **Restore from a backup** | **Restore from a backup…** opens a backup folder, shows what it holds and lets you pick the parts to put back. Only what isn't on the phone yet is added; nothing is deleted or replaced. Apps come back without their data. |
-| **Automatic photo copy** | Shows whether new photos are copied to the computer each time the phone connects, and what the last copy did. The switch and its folder are in **Settings › Phone link**. |
+| **Automatic photo copy** | Shows whether new photos are copied to the computer each time the phone connects, and what the last copy did. It is a rule on the **Automations** page; its folder is in **Settings › Phone link**. |
 
 ### Wi‑Fi transfer
 
@@ -302,6 +302,26 @@ While mirroring: click = tap, drag = swipe, wheel = scroll, right-click or Esc =
 ![Screenshot](screenshots/screen.png)
 
 **Take screenshot** captures what is on the phone's screen; **Save PNG** saves it to the computer.
+
+### Automations
+
+Rules that do things for you, for example *when a phone connects, copy new photos and turn on Do Not Disturb*, or *when the battery reaches 100% while charging, tell me to unplug it*. The page works without a phone; click **New rule**, or one of the ideas.
+
+| When | |
+|---|---|
+| **A phone connects** / **The phone disconnects** | Each time. After a disconnect only **Tell me** can follow, since the phone is gone. |
+| **The battery reaches …% while charging** / **falls to …%** | Checked once a minute while the phone is connected. It fires when the level crosses the mark, then waits until the level has moved back a few percent before it can fire again. |
+| **Free storage falls below …%** | Also checked once a minute; said once per connection while storage stays low. |
+
+| Do | |
+|---|---|
+| **Tell me** | A message in the window, and a system notification when Andromon is in the background. Leave the text empty for a ready-made one ("The battery is at 100%…"). |
+| **Copy new photos to this computer** | Into the folder in **Settings › Phone link**. Only what isn't there yet. |
+| **Back up the phone** | With the parts, folder and lock chosen on the **Backup** page. |
+| **Sync folder pairs** | Every pair on the **Folder sync** page, one after another. |
+| **Do Not Disturb** on or off, **Open an app**, **Turn on the phone RAM manager**, **Run a shell command** | On the phone, in the order listed. |
+
+The switch on a rule pauses it; **Run now** tries it straight away; **Recent activity** lists what ran and whether it worked. Rules only run while Andromon is open. If you had *Copy new photos when the phone connects* or *Turn on the phone RAM manager automatically* switched on in an earlier version, they became rules here.
 
 ## 8. Developer
 

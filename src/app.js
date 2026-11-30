@@ -41,6 +41,7 @@ import { initBattery } from "./battery.js";
 import { initMemory } from "./memory.js";
 import { initFolderSync } from "./foldersync.js";
 import { initClipSync } from "./clipsync.js";
+import { initAutomations } from "./automations.js";
 import { attach as eqAttach, eq as eqState, toggleDrawer as eqDrawer, onDrawer as onEqDrawer } from "./equalizer.js";
 import { tipFor } from "./iconbtn.js";
 import { confirmDialog } from "./confirm.js";
@@ -72,6 +73,7 @@ let storageTab = null; // Storage map page (./storagemap.js)
 let batteryTab = null; // Battery health page (./battery.js)
 let memoryTab = null; // Memory page (./memory.js)
 let folderSync = null; // Folder sync page, and the pairs that sync when a phone connects (./foldersync.js)
+let automations = null; // Automations page: rules that run when a phone connects, the battery is full… (./automations.js)
 let repairTab = null; // Repair page: jobs, reports and tests for repair shops (./repair.js)
 let fdroidTab = null; // F-Droid page: free apps from F-Droid's catalogue (./fdroid.js)
 let shizukuCard = null; // The Shizuku page (./shizuku.js), set up at the end of this file
@@ -227,7 +229,7 @@ let current = "overview";
 const loaders = { overview: loadOverview, backup: () => backup?.renderCard(), shizuku: () => Promise.all([shizukuCard?.render(), renderRamCard()]), apps: loadApps, controls: loadControls, debloat: () => loadDebloat(), revanced: () => revancedTab.load(),
   messages: () => loadMessages(), contacts: () => loadContacts(), calls: () => loadCalls(), files: () => filesTab.load(), storage: () => storageTab.load(), sync: () => folderSync.load(), battery: () => batteryTab.load(), memory: () => memoryTab.load(), photos: () => loadPhotos(), music: () => loadMusic(), notifs: () => loadNotifs(), calendar: () => calendarTab.load(), mirror: () => {}, tests: () => autotest.load(), dev: () => devtools.load(), qa: () => apptesting.load(), screen: () => {}, shell: () => $("shellCmd").focus() };
 // Views that work without a phone on USB.
-const offlineViews = { repair: () => repairTab.load(), wifi: () => loadWifi(), settings: () => settingsUi?.load(), fdroid: () => fdroidTab.load(), recovery: () => recoveryTab.load() };
+const offlineViews = { repair: () => repairTab.load(), wifi: () => loadWifi(), settings: () => settingsUi?.load(), automations: () => automations?.load(), fdroid: () => fdroidTab.load(), recovery: () => recoveryTab.load() };
 let settingsUi = null;
 // The sidebar's tools are in groups. A group folds when its heading is clicked; which ones are folded is remembered.
 const NAV_FOLD_KEY = "andromon.navClosed";
@@ -255,7 +257,7 @@ const HEADINGS = {
   overview: ["Your phone, ", "at a glance"], apps: ["Your ", "apps"], messages: ["Your ", "messages"], contacts: ["Your ", "people"],
   calls: ["Call ", "history"], notifs: ["Phone ", "notifications"], controls: ["Quick ", "controls"], debloat: ["Clean up ", "extra apps"], revanced: ["Patch apps with ", "ReVanced"], fdroid: ["Free apps from ", "F-Droid"], files: ["Your ", "files"],
   photos: ["Photos ", "& videos"], music: ["Your ", "music"], mirror: ["Your screen, ", "on your desk"], tests: ["Test ", "automation"], screen: ["Take a ", "screenshot"], dev: ["Developer ", "tools"], qa: ["App ", "testing"],
-  shell: ["ADB ", "shell"], backup: ["Backup ", "& restore"], shizuku: ["Shizuku ", "on this phone"], wifi: ["Wi‑Fi ", "transfer"], storage: ["What fills ", "your phone"], repair: ["Repair ", "desk"], sync: ["Folder ", "sync"], battery: ["Battery ", "health"], memory: ["Phone ", "memory"], recovery: ["SD card ", "recovery"], settings: ["Settings", ""], calendar: ["Your ", "calendar"],
+  shell: ["ADB ", "shell"], backup: ["Backup ", "& restore"], shizuku: ["Shizuku ", "on this phone"], wifi: ["Wi‑Fi ", "transfer"], storage: ["What fills ", "your phone"], repair: ["Repair ", "desk"], sync: ["Folder ", "sync"], battery: ["Battery ", "health"], memory: ["Phone ", "memory"], recovery: ["SD card ", "recovery"], settings: ["Settings", ""], calendar: ["Your ", "calendar"], automations: ["Automations", ""],
 };
 function setTitle(view) {
   const [plain, italic] = view === "overview" && !adb ? ["Connect ", "your phone"] : HEADINGS[view] || [view, ""];
@@ -504,7 +506,6 @@ function startSession(transport, message, via = "usb") {
   show(current);
   renderWadbIntro(); renderWadbSetup();
   startCallAlerts();
-  autoStartRamHelper();
   removeLegacyCompanion().catch(() => {});
   devtools?.onConnected();
   links?.onConnected();
@@ -512,6 +513,7 @@ function startSession(transport, message, via = "usb") {
   repairTab?.onConnected();
   folderSync?.onConnected().catch(console.warn);
   apptesting?.onConnected();
+  automations?.onConnected();
 }
 
 // ---------- connect over Wi‑Fi (Wireless debugging; protocol work happens in ../wadb.js) ----------
@@ -971,6 +973,7 @@ function resetSessionState() {
   stopCallAlerts(); resetNotifs();
   adb = null; companionInfo = null; resetAppIcons();
   setTimeout(syncTakeover, 0); // later, so switching phones (reset, then a new session) keeps it running
+  automations?.onDisconnected();
   people?.reset(); calendarTab?.onDisconnected(); backup?.onDisconnected(); folderSync?.onDisconnected(); repairTab?.onDisconnected(); mmsList = []; mmsThumbs.clear(); mmsWant.length = 0;
   smsList = null; threads = []; currentThread = null; contactsCache = null; contactNames = new Map(); callsCache = null;
   debloat = { ...debloat, phone: null };
@@ -1100,15 +1103,13 @@ async function stopRamHelper() {
   } finally { await socket.close().catch(() => {}); }
   for (let i = 0; i < 10 && await ramHelperRunning(); i++) await wait(200);
 }
-async function autoStartRamHelper() {
-  if (!ramAuto()) return;
-  try {
-    if (await ramHelperRunning()) return;
-    if ((await companionVersionOnPhone()).version < RAM_HELPER_MIN_COMPANION) return;
-    await startRamHelper();
-    toast("Phone RAM manager turned on");
-    if (current === "shizuku") renderRamCard().catch(() => {});
-  } catch (e) { console.warn("RAM manager auto-start:", e); }
+// For the automation "Turn on the phone RAM manager" (./automations.js). Resolves with what it did.
+async function ramManagerNow() {
+  if (await ramHelperRunning()) return "Already on";
+  await startRamHelper();
+  toast("Phone RAM manager turned on");
+  if (current === "shizuku") renderRamCard().catch(() => {});
+  return "Turned on";
 }
 
 async function renderRamCard() {
@@ -1142,7 +1143,7 @@ async function renderRamCard() {
       "Andromon starts a small helper on the phone with ADB rights. It can only list processes, stop apps and free memory, " +
       "only the companion app can use it, and it keeps working after you unplug, until the phone restarts." }),
     el("div", { className: "toolbar", style: "margin:0" }, main,
-      el("span", { className: "muted small", textContent: ramAuto() ? "Turns on by itself when a phone connects." : "" }),
+      el("span", { className: "muted small", textContent: automations?.uses("ramManager") ? "An automation turns it on (Automations page)." : "" }),
       status),
   );
 }
@@ -3051,6 +3052,7 @@ function onNotifEvent(ev) {
   } else {
     notifs.items.set(ev.key, ev);
     if (smsDefaultPkg() === ev.pkg) smsList = null; // Messages tab reloads with the new SMS
+    if (ev.alert !== false) automations?.onNotification(ev); // rules "A phone notification arrives" (./automations.js)
     if (ev.alert !== false && (ev.importance == null || ev.importance >= 3) && notifs.popups && !notifs.muted.has(ev.pkg)) popNotif(ev);
     else if (notifs.toasts.has(ev.key)) popNotif(ev, true);
   }
@@ -5097,6 +5099,7 @@ calendarTab = initCalendar({
 backup = initBackup({
   $, el, toast, showError, clearError, busy, armedClick, makeSwitch, cc, sh, shQuote, withSync, fmtSize, fmtDate, spinner, nameFor,
   getAdb: () => adb, companionInfo: () => companionInfo, companionAvailable, showSettings: () => show("settings/phone"),
+  showAutomations: () => show("automations"), autoPhotosOn: () => !!automations?.uses("copyPhotos"),
   contactsVcf, addContacts, restoreSms, restoreCalls, calendar: () => calendarTab,
   contactsChanged: () => { contactsCache = null; },
   installApk: (parts, label, pkgName, progress) => runInstall({ pkg: { info: { label, package: pkgName }, obb: [] }, pick: { chosen: parts } }, progress),
@@ -5160,7 +5163,7 @@ settingsUi = initSettings({
     quick: () => notifs.quick,
     setQuick: (lines) => { notifs.quick = lines.map((l) => l.trim()).filter(Boolean).slice(0, 12); lsSet("andromon.quickReplies", notifs.quick); return notifs.quick; },
   },
-  ramAuto: { get: ramAuto, set: (on) => { try { localStorage.setItem(RAM_AUTO_KEY, on ? "1" : "0"); } catch {} return !!on; } },
+  showAutomations: () => show("automations"),
   photoCopy: () => backup?.auto,
   wifiMethod: { NAMES: METHOD_NAMES, NOTES: METHOD_NOTES },
   uad: { read: readUadCache, update: async () => { Object.assign(debloat, await downloadUadList()); } },
@@ -5179,5 +5182,23 @@ settingsUi = initSettings({
   clipShare: clipSync.available ? { get: () => localStorage.getItem(CLIP_KEY) === "1", set: (on) => { setFlag(CLIP_KEY, on); clipSync.sync(); return !!on; } } : null,
   adbTakeover: adbRelease?.guard ? { get: () => flagOn(TAKEOVER_KEY), set: (on) => { setFlag(TAKEOVER_KEY, on); syncTakeover(); return !!on; } } : null,
 });
+// ---------- Automations page (see ./automations.js) ----------
+automations = initAutomations({
+  $, el, makeSwitch, toast, showError, armedClick, sh, shQuote, fmtDate, fmtSize, getAdb: () => adb,
+  notify: notifyApi, appLabel: (pkg) => appMeta.get(pkg)?.label || "",
+  notifsOn: () => notifs.on, showSettings: (page) => show(`settings/${page}`),
+  run: {
+    copyPhotos: () => backup.auto.run(),
+    backup: () => backup.backupNow(),
+    syncFolders: () => folderSync.syncAll(),
+    ramManager: () => ramManagerNow(),
+  },
+  // The two Settings switches this page replaces; their state becomes rules once.
+  legacy: {
+    photos: { on: () => backup?.auto.legacyOn(), off: () => backup?.auto.retire() },
+    ram: { on: ramAuto, off: () => { try { localStorage.setItem(RAM_AUTO_KEY, "0"); } catch {} } },
+  },
+});
+
 // A phone already plugged in when the app opens is connected straight away.
 autoConnectUsb().catch(console.warn);

@@ -171,6 +171,50 @@
   .set-back:hover { filter: brightness(.96); }
   .set-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .set-note { margin: -6px 0 4px; }
+  /* ---------- Automations page (src/automations.js) ---------- */
+  .au-bar { margin-bottom: 16px; }
+  .au-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .au-head h2 { flex: 1; min-width: 200px; margin: 0; }
+  .au-rule.off h2, .au-rule.off .au-steps { color: var(--muted); }
+  .au-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; counter-reset: au; }
+  .au-steps li { counter-increment: au; position: relative; padding: 10px 14px 10px 50px; border-radius: 16px; background: var(--panel-2); overflow-wrap: anywhere; }
+  .au-steps li::before { content: counter(au); position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--ink); color: var(--on-ink); font-size: 12px; font-weight: 500; }
+  .au-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .au-line.au-top { align-items: flex-start; }
+  .au-line > b { flex: none; width: 48px; }
+  .au-line.au-top > b { padding-top: 14px; }
+  .au-grow { flex: 1; min-width: 0; display: grid; gap: 10px; justify-items: start; }
+  .au-edit-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+  .au-edit-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; border-radius: 20px; background: var(--panel-2); }
+  .au-edit-step > .set-seg { margin-left: auto; }
+  .au-value, .au-valuebox { flex: 1; min-width: 220px; }
+  .au-valuebox { display: flex; }
+  .au-edit-step input[type=text] { width: 100%; padding: 7px 14px; border: 0; border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--border); }
+  .au-edit-step input[type=text]:focus { outline: none; box-shadow: 0 0 0 2px var(--ink); }
+  .au-hint { margin: 8px 0 0 60px; }
+  .au-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .au-idea { display: grid; gap: 4px; padding: 14px 16px; border: 0; border-radius: 20px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+  .au-idea:hover { background: var(--lime-soft); }
+  .au-idea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .au-idea b { font-weight: 500; }
+  .au-idea .sub, .au-log .sub { font-size: 12.5px; color: var(--muted); }
+  .au-log { list-style: none; margin: 10px 0 0; padding: 0; }
+  .au-log li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--chip); }
+  .au-log li:first-child { border-top: 0; }
+  .au-log li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .au-log b { font-weight: 500; }
+  .au-dot { flex: none; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%; }
+  .au-dot.ok { background: var(--good-dot); }
+  .au-dot.bad { background: var(--danger); }
+  .au-time { flex: none; white-space: nowrap; }
+  .au-time-in { padding: 7px 14px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--border); }
+  .au-line .au-value { flex: 1; min-width: 200px; padding: 7px 14px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--border); }
+  .au-line .au-valuebox { flex: 1; min-width: 220px; }
+  .au-line .au-valuebox .au-value { width: 100%; }
+  .au-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .au-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
+
   /* Page tabs (src/iconbtn.js › pageTabs): one part of a page at a time */
   .page-tabs { margin-bottom: 16px; }
   .page-tabs .seg button { padding: 7px 18px; font-size: 14px; }
@@ -1625,6 +1669,7 @@
           <button data-view="shizuku" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Shizuku</span></button>
           <button data-view="mirror" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><span>Screen mirror</span></button>
           <button data-view="screen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg><span>Screenshot</span></button>
+          <button data-view="automations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span>Automations</span></button>
         </div>
       </div>
       <div class="ngroup" data-group="repair">
@@ -2129,6 +2174,7 @@
     </section>
 
     <section data-panel="settings" hidden><div id="settingsRoot"></div></section>
+    <section data-panel="automations" hidden><div id="autoRoot"></div></section>
 
     <section data-panel="shell" hidden><div id="shellRoot"></div></section>
   </main>

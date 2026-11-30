@@ -69,7 +69,7 @@ const PAGES = {
     name: "Photos",
     intro: "The phone's pictures and videos, as a gallery.",
     how: ["Thumbnails come from the phone's media library through the companion app.", "Click a picture to see it large; arrow keys move to the next.", "Tick pictures to copy them to this computer or delete them from the phone.", "Find duplicates looks for identical files."],
-    tips: ["Copy new photos automatically is in Settings › Phone link."],
+    tips: ["To copy new photos each time the phone connects, add the rule on the Automations page. The folder is in Settings › Phone link."],
     tour: [["#phType", "Photos or videos", "Show everything, only pictures, or only videos."], ["#phAlbum-dd, #phAlbum", "Album", "Limit the gallery to one album."], ["#phSearch", "Search", "By file name."], ["#phAdd", "Add to phone", "Copies pictures from this computer to the phone."], ["#phGrid", "The gallery", "Click to view, tick to select."]],
   },
   music: {
@@ -190,7 +190,7 @@ const PAGES = {
     how: [
       "Tick what to save (contacts, messages, call log, calendar, the list of apps, app installers, photos and videos) and press Back up now. Each backup goes into a new dated folder.",
       "Restore from a backup opens a backup folder, shows what it holds and lets you pick the parts to put back.",
-      "Automatic photo copy saves new photos and videos each time the phone connects. Its switch and folder are in Settings › Phone link.",
+      "Automatic photo copy saves new photos and videos, for example each time the phone connects. It is a rule on the Automations page; its folder is in Settings › Phone link.",
     ],
     tips: ["A backup changes nothing on the phone.", "Restore only adds what isn't on the phone yet; nothing is deleted or replaced.", "Apps come back without their data or logins."],
     tour: [["#backupCard .card:nth-child(1)", "Back up", "Choose the folder and the parts, then Back up now."], ["#backupCard .card:nth-child(2)", "Restore", "Pick a backup folder and the parts to put back."], ["#backupCard .card:nth-child(3)", "Automatic photo copy", "Whether it is on, its folder, and what the last copy did."]],
@@ -212,6 +212,13 @@ const PAGES = {
     how: ["Type a command and press Run. Each command's answer is kept as its own block.", "Hover a block to copy it, run it again, or put the command back in the box.", "The chips under the box are saved snippets: one click runs them.", "The command guide below lists useful commands; clicking one fills the box without running it."],
     tips: ["Commands run as Android's “shell” user: no root.", "A command must end by itself: use logcat -d, not plain logcat."],
     tour: [["#shellForm", "Command box", "Type here; Enter runs. ↑ and ↓ go through earlier commands."], [".snips", "Snippets", "Saved commands. Save as snippet keeps the one in the box."], [".tm-filter", "Filter", "Shows only the output lines that contain what you type."], [".tm-bar .fx-group", "Output tools", "Copy everything, save it as a text file, or clear."], [".tm-out", "Output", "One block per command, with how long it took."]],
+  },
+  automations: {
+    name: "Automations",
+    intro: "Rules that do things for you: when a phone connects, when the battery is full or low, when storage runs low.",
+    how: ["New rule: pick when it runs, then add one or more actions. They run in order.", "Triggers: a phone connects, the phone disconnects, the battery reaches a level while charging, the battery falls to a level, free storage falls below a level.", "Actions: tell me, copy new photos, back up, sync folder pairs, Do Not Disturb on or off, open an app, turn on the phone RAM manager, run a shell command.", "Battery and storage are checked once a minute while a phone is connected. A rule fires when the level crosses its mark, and again only after the level has moved back.", "Run now tries a rule straight away. Recent activity shows what ran and whether it worked."],
+    tips: ["Rules run while Andromon is open, and most need a connected phone.", "The switch on a rule pauses it without deleting it.", "Back up uses the parts and folder chosen on the Backup page."],
+    tour: [["#autoRoot .page-tabs", "Rules, Ideas, Activity", "Your rules; ready-made ones to add with one click; and what ran, and whether it worked."], [".au-bar .btn.primary", "New rule", "Pick a trigger, then the actions."], [".au-rule .fx-group", "Run, edit, delete", "Point at an icon to see its name."]],
   },
   settings: {
     name: "Settings",

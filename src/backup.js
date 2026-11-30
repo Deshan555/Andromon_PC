@@ -694,12 +694,13 @@ export function initBackup(h) {
         el("h2", { textContent: "Restore from a backup" }),
         el("p", { className: "muted", textContent: "Choose a backup folder, see what it holds and pick the parts to put back on this phone. Only what isn't on the phone yet is added; nothing is deleted or replaced." }),
         el("div", { className: "toolbar", style: "margin:0" }, restore)),
-      // The switch and its folder are in Settings › Phone link; this card says what the last copy did.
+      // The rule is on the Automations page and the folder in Settings › Phone link; this card says what the last copy did.
       el("div", { className: "card" },
         el("h2", { textContent: "Automatic photo copy" }),
-        el("p", { className: "muted", textContent: "Copies new photos and videos to this computer each time the phone connects." }),
-        el("div", { className: "bk-row" }, el("span", { className: "pd-grow" }, el("b", { textContent: lsGet(AUTO_KEY, false) && photoFolder ? "On" : "Off" }),
-          el("span", { className: "sub", textContent: photoFolder ? ` Folder: ${photoFolder.path}` : " Switch it on in Settings." })), settingsBtn()), autoNote));
+        el("p", { className: "muted", textContent: "Copies new photos and videos to this computer, for example each time the phone connects. Set it up as a rule on the Automations page." }),
+        el("div", { className: "bk-row" }, el("span", { className: "pd-grow" }, el("b", { textContent: h.autoPhotosOn?.() && photoFolder ? "On" : "Off" }),
+          el("span", { className: "sub", textContent: photoFolder ? ` Folder: ${photoFolder.path}` : " Choose its folder in Settings › Phone link." })),
+          automationsBtn(), settingsBtn()), autoNote));
     if (boxes.get("photos").checked) showEstimate();
   }
 
@@ -711,8 +712,9 @@ export function initBackup(h) {
   }
   const setAutoNote = (text) => { lastAuto = text; const note = $("bkAutoNote"); if (note) note.textContent = text; };
 
-  async function autoPhotos({ manual = false } = {}) {
-    if (!fsApi || autoJob || !lsGet(AUTO_KEY, false)) return;
+  // `force`: asked for by an automation (./automations.js), so the old switch doesn't matter.
+  async function autoPhotos({ manual = false, force = false } = {}) {
+    if (!fsApi || autoJob || (!force && !lsGet(AUTO_KEY, false))) return;
     const phone = h.getAdb(); if (!phone) return;
     if (job) return; // a full backup is running; the next connection catches up
     const task = (autoJob = { cancelled: false, phone });
@@ -782,12 +784,13 @@ export function initBackup(h) {
   // ---------- backups that run by themselves ----------
   const serialOf = () => String(h.getAdb()?.serial || "");
   function markBackedUp() { const last = lsGet(LAST_KEY, {}); last[serialOf()] = Date.now(); lsSet(LAST_KEY, last); }
-  async function scheduledBackup() {
+  // `force`: asked for by an automation (./automations.js): back up now, whatever the schedule says.
+  async function scheduledBackup({ force = false } = {}) {
     const every = EVERY[lsGet(SCHED_KEY, "off")];
     const phone = h.getAdb();
-    if (!fsApi || !every || !phone || job || autoJob) return;
+    if (!fsApi || (!every && !force) || !phone || job || autoJob) return;
     const last = lsGet(LAST_KEY, {})[serialOf()] || 0;
-    if (Date.now() - last < every) return;
+    if (!force && Date.now() - last < every) return;
     const folder = await fsApi.get("backup").catch(() => null);
     if (!folder?.exists) return toast("A scheduled backup is due, but its folder wasn't found. Choose it again on the Backup page.");
     let password = "";
@@ -818,9 +821,16 @@ export function initBackup(h) {
   }
 
   const settingsBtn = () => { const b = el("button", { className: "btn sm", type: "button", textContent: "Change in Settings" }); b.onclick = () => h.showSettings(); return b; };
+  const automationsBtn = () => { const b = el("button", { className: "btn sm", type: "button", textContent: "Automations" }); b.onclick = () => h.showAutomations?.(); return b; };
   return {
-    // Settings › Phone link: copy new photos to this computer whenever the phone connects.
+    // Settings › Phone link holds the folder; the Automations page decides when photos are copied.
     auto: {
+      // The old "copy new photos when the phone connects" switch, moved into a rule (./automations.js).
+      legacyOn: () => !!lsGet(AUTO_KEY, false),
+      retire: () => lsSet(AUTO_KEY, false),
+      // Copy now, for an automation. Resolves when the copy has finished (or wasn't possible).
+      // Resolves with what the copy did, in words (also shown on the Backup page).
+      run: async () => { lastAuto = ""; await autoPhotos({ force: true }); return lastAuto; },
       folder: () => fsApi.get("photos").catch(() => null),
       choose: () => fsApi.choose("photos"),
       get: async () => lsGet(AUTO_KEY, false) && !!(await fsApi.get("photos").catch(() => null)),
@@ -832,6 +842,8 @@ export function initBackup(h) {
       },
     },
     renderCard: () => renderCard().catch((e) => console.warn("Backup card:", e)),
+    // Back up now with the Backup page's choices, for an automation.
+    backupNow: () => scheduledBackup({ force: true }),
     onConnected() {
       estimate = null; lastAuto = "";
       const phone = h.getAdb();

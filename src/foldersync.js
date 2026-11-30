@@ -235,5 +235,19 @@ export function initFolderSync(ctx) {
       }
     },
     onDisconnected() { for (const j of running.values()) j.cancelled = true; },
+    // For an automation (./automations.js): sync every pair now, one after another. Resolves with a summary.
+    async syncAll() {
+      if (!bfs) throw new Error("Folder sync needs the Andromon desktop app.");
+      const pairs = loadPairs();
+      if (!pairs.length) return "No folder pairs are set up yet (Folder sync page).";
+      const done = [];
+      for (const p of pairs) {
+        const where = await bfs.get(kindOf(p)).catch(() => null);
+        if (!where?.exists) { done.push(`a pair's folder wasn't found`); continue; }
+        const r = await run(p, { auto: true });
+        done.push(r?.error ? `${where.name}: ${r.error}` : `${where.name}: ${r?.copied || 0} copied${r?.removed ? `, ${r.removed} removed` : ""}`);
+      }
+      return done.join(" · ");
+    },
   };
 }
