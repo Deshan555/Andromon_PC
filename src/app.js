@@ -5107,7 +5107,7 @@ new ResizeObserver(([e]) => document.querySelector(".app").style.setProperty("--
 // ---------- screenshot page (see ./screenshot.js) ----------
 shotTab = initScreenshot({ $, el, toast, showError, clearError, sh, shBytes, fmtSize, download, show, getAdb: () => adb, shotBlur });
 // ---------- files page (see ./files.js) ----------
-filesTab = initFiles({ $, el, toast, showError, clearError, busy, sh, shQuote, withSync, fmtSize, fmtDate, download, saveStream, getAdb: () => adb, LinuxFileType });
+filesTab = initFiles({ $, el, toast, showError, clearError, busy, sh, shQuote, withSync, fmtSize, fmtDate, download, saveStream, getAdb: () => adb, LinuxFileType, cc });
 // ---------- dropdown menus: every <select> gets the app's own menu (see ./dropdown.js) ----------
 initDropdowns();
 // ---------- download manager: the Downloads button in the page header (see ./downloads.js) ----------
