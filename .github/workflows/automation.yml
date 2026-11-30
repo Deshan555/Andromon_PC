@@ -62,6 +62,9 @@ env:
   ANDROID_REF: release
   # Electron 45 has no 32-bit Windows build; 43 is the newest that has one. Only the ia32 setup uses it.
   ELECTRON_IA32: "43.8.12"
+  # Voice typing's transformers.js brings onnxruntime-node, which on Linux x64 downloads CUDA files while
+  # installing (and fails when that download is gone). Andromon only bundles onnxruntime-web, so skip it.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
 jobs:
   # ---------- is this a new version? ----------
