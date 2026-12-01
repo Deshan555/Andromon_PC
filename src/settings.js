@@ -65,6 +65,7 @@ export function initSettings(ctx) {
     set("andromon.accent", a);
     if (globalThis.ddAccent) globalThis.ddAccent.apply();
     else if (a !== "lime") root.dataset.accent = a; else delete root.dataset.accent;
+    dispatchEvent(new Event("andromon:accent")); // src/app.js passes it on to the phone's companion
     if (!quiet) render();
   }
 

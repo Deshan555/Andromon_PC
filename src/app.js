@@ -1761,8 +1761,23 @@ function sayHello() {
   if (!a || helloSent.has(a)) return;
   helloSent.add(a);
   const me = globalThis.andromon?.app?.computer?.() || Promise.resolve({ name: "", os: /Mac/.test(navigator.platform) ? "macOS" : /Win/.test(navigator.platform) ? "Windows" : "Linux", app: "web" });
-  me.then((c) => companionCall("link.hello", { computer: c.name || "", os: c.os || "", app: `Andromon ${c.app || ""}`.trim() })).catch((e) => { if (e instanceof CompanionUnavailable) helloSent.delete(a); }); // not running yet: try again next call
+  me.then((c) => companionCall("link.hello", { computer: c.name || "", os: c.os || "", app: `Andromon ${c.app || ""}`.trim(), ...phoneAccent() })).catch((e) => { if (e instanceof CompanionUnavailable) helloSent.delete(a); }); // not running yet: try again next call
 }
+// The colour theme (Settings › Appearance), so the companion can use the same colours. It follows it
+// unless the person picked a theme on the phone. Older companions ignore it.
+function phoneAccent() {
+  let accent = "lime", accentColor = "";
+  try { accent = localStorage.getItem("andromon.accent") || "lime"; accentColor = localStorage.getItem("andromon.accentColor") || ""; } catch {}
+  if (accent === "custom" && !/^#[0-9a-f]{6}$/i.test(accentColor)) accent = "lime"; // what renderer/theme.js shows then
+  return { accent, accentColor };
+}
+// Changed while a phone is connected (src/settings.js sends "andromon:accent"; the colour picker sends
+// many while dragging): tell a running companion once it settles. Not running: the next hello tells it.
+let accentTimer = 0;
+addEventListener("andromon:accent", () => {
+  clearTimeout(accentTimer);
+  accentTimer = setTimeout(() => { if (adb && helloSent.has(adb)) companionCall("link.accent", phoneAccent()).catch(() => {}); }, 500);
+});
 // Call the companion, restarting it once if it stopped (it exits after 15 idle minutes).
 async function cc(method, params) {
   sayHello();
