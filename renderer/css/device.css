@@ -423,8 +423,8 @@ details summary { cursor: pointer; color: var(--muted); }
 .ov-quick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 16px 0 4px; padding: 16px 12px; border-radius: 22px; background: var(--surface); }
 .ov-quick button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 4px; border: 0; border-radius: 16px; background: none; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; text-align: center; }
 .ov-quick button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.ov-qi { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 18px; background: var(--lime); transition: transform .12s, background .15s; }
-.ov-quick button:hover .ov-qi { transform: translateY(-2px); background: var(--green); }
+.ov-qi { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 18px; background: var(--bg); transition: transform .12s, background .15s; }
+.ov-quick button:hover .ov-qi { transform: translateY(-2px); background: var(--border); }
 .ov-qi svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ov-title { margin: 18px 4px 12px; }
 /* Two columns when the card has room (it narrows with the sidebar open and the window size). */
