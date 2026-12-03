@@ -24,7 +24,7 @@ export function showError(e) {
   const box = $("errBox");
   box.textContent = isUsbTransferError(e)
     ? "The USB connection to the phone was interrupted. Usually another program took the phone over (Android Studio, " +
-      "an adb server, scrcpy): close it, run “adb kill-server” in a terminal, then connect again. A loose cable, " +
+      "an adb server, scrcpy): connect again and Andromon shares the phone with it. A loose cable, " +
       "a USB hub, or changing the phone's USB mode while connected does the same."
     : e instanceof Error ? e.message : String(e);
   box.hidden = false;

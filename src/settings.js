@@ -338,7 +338,7 @@ export function initSettings(ctx) {
           makeSwitch(ctx.usbAuto.get(), (on) => ctx.usbAuto.set(on))),
         ctx.wifiAuto && row("Connect over Wi‑Fi automatically", "Connect to a phone you've paired as soon as it appears on the network",
           makeSwitch(ctx.wifiAuto.get(), (on) => ctx.wifiAuto.set(on))),
-        ctx.adbTakeover && row("Keep other programs off the phone", "While a phone is connected, Andromon closes adb in other programs (Android SDK, Android Studio, scrcpy) so only it uses the phone",
+        ctx.adbTakeover && row("Keep other programs off the phone", "Off: when Android Studio or the Android SDK tools already use the phone, Andromon shares it with them. On: Andromon closes adb in other programs (Android SDK, Android Studio, scrcpy) and keeps it closed while a phone is connected, so only Andromon uses the phone",
           makeSwitch(ctx.adbTakeover.get(), (on) => ctx.adbTakeover.set(on)))),
       card("While a phone is connected",
         ctx.clipShare && row("Share the clipboard", "Text copied on this computer can be pasted on the phone, and the other way round. Needs Andromon Companion",

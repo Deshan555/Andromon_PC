@@ -1,4 +1,5 @@
-import { Adb, AdbDaemonTransport, LinuxFileType, AdbPacket, AdbPacketSerializeStream } from "@yume-chan/adb";
+import { Adb, AdbDaemonTransport, AdbServerTransport, LinuxFileType, AdbPacket, AdbPacketSerializeStream } from "@yume-chan/adb";
+import { openViaAdbServer } from "./adbserver.js";
 import { StructDeserializeStream, pipeFrom, Consumable } from "@yume-chan/stream-extra";
 import { AdbDaemonWebUsbDeviceManager, AdbDaemonWebUsbDevice } from "@yume-chan/adb-daemon-webusb";
 import AdbWebCredentialStore from "@yume-chan/adb-credential-web";
@@ -249,7 +250,8 @@ $("connectBtn").addEventListener("click", async () => {
     usbHeldBack.delete(device.serial); // asked for by hand: plugging it in again connects it again too
     connectBtnUi.start("Connecting…");
     usbConnecting = true;
-    startSession(await openUsbPhone(device, connectBtnUi), "Connected to " + device.serial);
+    const transport = await openUsbPhone(device, connectBtnUi, { ask: true });
+    startSession(transport, (transport instanceof AdbServerTransport ? "Connected through Android Studio's adb to " : "Connected to ") + device.serial);
   } catch (e) {
     showError(e);
   } finally {
@@ -258,12 +260,16 @@ $("connectBtn").addEventListener("click", async () => {
   }
 });
 // Opens a USB phone and signs in to it (the phone may ask "Allow USB debugging?"). Returns the transport.
-// `release`: when another adb server holds the phone, stop it and try again (see connectUsb).
+// When another program's adb server holds the phone, the transport goes through that server (see connectUsb).
+// `release`: stop the other program instead (Settings › Phone link › Keep other programs off the phone).
+// `ask`: the person clicked Connect, so they may be asked whether to close a program that can't share.
 let usbConnecting = false; // a USB connect is under way (button, plug-in or reconnect): one at a time
-async function openUsbPhone(device, btn, { release = true } = {}) {
+async function openUsbPhone(device, btn, { release = takeoverWanted(), ask = false } = {}) {
   try {
     for (let attempt = 0; ; attempt++) {
-      const connection = await connectUsb(device, btn, release);
+      const link = await connectUsb(device, btn, release, { ask });
+      if (link.shared) return link.shared;
+      const connection = link.connection;
       $("authBox").hidden = false;
       try { return await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore }); }
       catch (e) {
@@ -280,11 +286,13 @@ async function openUsbPhone(device, btn, { release = true } = {}) {
 }
 
 // ---------- connecting by itself when a phone is plugged in ----------
-// A phone plugged in (or already plugged in when the app opens) is connected without a click, and while
-// any phone is connected, adb run by other programs (the Android SDK, Android Studio, scrcpy) is closed so
-// only this app uses the phone. Both can be turned off in Settings › Phone link.
+// A phone plugged in (or already plugged in when the app opens) is connected without a click (Settings ›
+// Phone link can turn that off). A phone another program's adb server already holds (Android Studio, the
+// SDK tools) is shared with it. Only with "Keep other programs off the phone" on (off unless the person
+// turned it on) does Andromon close adb in other programs instead, and keep closing it while connected.
 const USB_AUTO_KEY = "andromon.usbAuto", TAKEOVER_KEY = "andromon.adbTakeover", LAST_USB_KEY = "andromon.lastUsb";
 const flagOn = (k) => { try { return localStorage.getItem(k) !== "0"; } catch { return true; } };
+const takeoverWanted = () => { try { return localStorage.getItem(TAKEOVER_KEY) === "1"; } catch { return false; } };
 const setFlag = (k, on) => { try { localStorage.setItem(k, on ? "1" : "0"); } catch {} return !!on; };
 const adbRelease = globalThis.andromon?.adb || null; // desktop app only
 // The clipboard shared both ways while a phone is connected (./clipsync.js). Off until switched on.
@@ -306,13 +314,13 @@ async function autoConnectUsb(raw = null) {
   clearError();
   connectBtnUi.start("Connecting…");
   try {
-    // With "Keep other programs off the phone" off, a phone that another adb server holds is left to it.
-    const transport = await openUsbPhone(device, connectBtnUi, { release: flagOn(TAKEOVER_KEY) });
+    // A phone that another adb server holds is shared with it (or taken over, when that setting is on).
+    const transport = await openUsbPhone(device, connectBtnUi);
     if (adb) { transport.close().catch(() => {}); return; }
-    startSession(transport, `Connected to ${device.raw.productName || device.serial}`);
+    startSession(transport, `${transport instanceof AdbServerTransport ? "Connected through Android Studio's adb to" : "Connected to"} ${device.raw.productName || device.serial}`);
   } catch (e) {
-    if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError)
-      toast("Another program is using the phone. Click Connect phone to take it over.");
+    if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError || e?.busy)
+      toast("Another program is using the phone. Click Connect phone to connect anyway.");
     else showError(e);
   } finally {
     usbConnecting = false;
@@ -325,9 +333,10 @@ if (navigator.usb) {
 }
 // While a phone is connected (USB or Wi‑Fi), the main process keeps closing other programs' adb.
 let takeoverOn = false;
+let sharedLink = false; // the phone in use goes through another program's adb server: never close that one
 function syncTakeover() {
   clipSync.sync(); // the shared clipboard follows the connection the same way
-  const want = !!adb && flagOn(TAKEOVER_KEY);
+  const want = !!adb && takeoverWanted() && !sharedLink;
   if (!adbRelease?.guard || want === takeoverOn) return;
   takeoverOn = want;
   adbRelease.guard(want, adb?.serial).then((r) => {
@@ -342,8 +351,8 @@ const phoneVia = new WeakMap(); // Adb -> "usb" | "wifi"
 async function openExtraUsbPhone(btn) {
   const device = await AdbDaemonWebUsbDeviceManager.BROWSER.requestDevice();
   if (!device) return null;
-  const connection = await connectUsb(device, btn);
-  const transport = await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore });
+  const link = await connectUsb(device, btn, takeoverWanted(), { ask: true });
+  const transport = link.shared || await AdbDaemonTransport.authenticate({ serial: device.serial, connection: link.connection, credentialStore });
   const a = new Adb(transport);
   phoneVia.set(a, "usb");
   addExtraPhone(a);
@@ -376,6 +385,7 @@ async function swapMainPhone(next) {
 // `transport` may also be an already open Adb (a phone made the main one in Developer › Phones).
 function startSession(transport, message, via = "usb") {
   const a = adb = transport instanceof Adb ? transport : new Adb(transport);
+  sharedLink = (transport instanceof Adb ? transport.transport : transport) instanceof AdbServerTransport;
   connectedVia = via; phoneVia.set(a, via);
   if (via === "usb") try { localStorage.setItem(LAST_USB_KEY, a.serial); } catch {}
   closingOnPurpose = false;
@@ -739,14 +749,28 @@ if (wadbApi) {
   });
 }
 
-// Another adb server (SDK, Android Studio, scrcpy...) holding the phone's USB interface is the
-// usual reason a connect fails. In the desktop app, stop it and try again.
-async function connectUsb(device, btn, release = true) {
+// Only one program at a time can hold a phone's USB debugging connection. When another one has it,
+// usually an adb server (Android Studio, the SDK tools), the desktop app goes through that server so both
+// keep working: resolves to { shared: transport }. Otherwise it opens the phone itself: { connection }.
+// Other programs are stopped only with `release` (the setting "Keep other programs off the phone"), or
+// when nothing can be shared and the person, asked (`ask`), agrees.
+async function connectUsb(device, btn, release = takeoverWanted(), { ask = false } = {}) {
   const isBusy = (e) => e instanceof AdbDaemonWebUsbDevice.DeviceBusyError;
-  try { return await device.connect(); }
-  catch (e) { if (!isBusy(e) || !release) throw e; }
+  try { return { connection: await device.connect() }; }
+  catch (e) { if (!isBusy(e)) throw e; }
   if (!window.andromon?.adb)
     throw new Error("The phone's USB debugging connection is in use by another program. Run `adb kill-server` (or close Android Studio / scrcpy / other phone tools) and try again.");
+  if (!release) {
+    btn.textContent = "Sharing the phone with Android Studio's adb…";
+    const shared = await openViaAdbServer(globalThis.andromon?.devnet, device.serial);
+    if (shared) return { shared };
+    // Held by something Andromon can't go through (scrcpy's own adb, a WebADB page, another phone tool).
+    if (!ask || !(await confirmDialog({
+      title: "Another program is using the phone",
+      body: "Andromon can't share the phone's USB connection with it. Close that program's connection to the phone (adb, scrcpy or another phone tool) so Andromon can connect?",
+      confirm: "Close it and connect",
+    }))) throw Object.assign(new Error("Another program is using the phone's USB connection. Close it and connect again, or turn on Settings › Phone link › Keep other programs off the phone."), { busy: true });
+  }
   btn.textContent = "Stopping other adb…";
   const freed = await window.andromon.adb.release(device.serial).catch(() => null);
   btn.textContent = "Connecting…";
@@ -755,7 +779,7 @@ async function connectUsb(device, btn, release = true) {
     try {
       const connection = await device.connect();
       toast(freed?.closed?.length ? `Closed ${freed.closed.join(", ")}, which was using the phone` : "Stopped another adb server that was using the phone");
-      return connection;
+      return { connection };
     } catch (e) { if (!isBusy(e)) throw e; }
   }
   if (freed?.browsers?.length)
@@ -829,7 +853,7 @@ async function startRejoin(via, serial, view) {
         const device = (await AdbDaemonWebUsbDeviceManager.BROWSER.getDevices()).find((d) => d.serial === serial);
         if (!device || usbConnecting) continue;
         usbConnecting = true;
-        try { transport = await openUsbPhone(device, connectBtnUi, { release: flagOn(TAKEOVER_KEY) }); } finally { usbConnecting = false; }
+        try { transport = await openUsbPhone(device, connectBtnUi); } finally { usbConnecting = false; }
       }
     } catch (e) { console.warn("reconnect", e); continue; }
     if (!live() || adb) { transport.close().catch(() => {}); break; }
@@ -3419,7 +3443,7 @@ settingsUi = initSettings({
   wifiAuto: wadbApi ? { get: () => !!wadbUi.auto, set: async (on) => { wadbUi.auto = await wadbApi.setAuto(on); if (wadbUi.auto) maybeAutoConnect(); return wadbUi.auto; } } : null,
   usbAuto: navigator.usb ? { get: () => flagOn(USB_AUTO_KEY), set: (on) => { setFlag(USB_AUTO_KEY, on); if (on) autoConnectUsb().catch(console.warn); return !!on; } } : null,
   clipShare: clipSync.available ? { get: () => localStorage.getItem(CLIP_KEY) === "1", set: (on) => { setFlag(CLIP_KEY, on); clipSync.sync(); return !!on; } } : null,
-  adbTakeover: adbRelease?.guard ? { get: () => flagOn(TAKEOVER_KEY), set: (on) => { setFlag(TAKEOVER_KEY, on); syncTakeover(); return !!on; } } : null,
+  adbTakeover: adbRelease?.guard ? { get: () => takeoverWanted(), set: (on) => { setFlag(TAKEOVER_KEY, on); syncTakeover(); return !!on; } } : null,
 });
 // ---------- Controls page (see ./controls.js) ----------
 controlsTab = initControls({ $, el, sh, shQuote, toast, showError, clearError, confirmDialog, getAdb: () => adb, show });

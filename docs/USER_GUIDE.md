@@ -47,7 +47,9 @@ The screenshots were taken with the Mac app in full screen, connected to a real 
 
 1. On the phone: **Settings › About phone**, tap **Build number** 7 times. This switches on Developer options.
 2. **Settings › System › Developer options**: turn on **USB debugging**.
-3. Plug in the cable, click **Connect phone** (the plug button at the top right), pick the phone, then tap **Allow** on the phone. Tick "Always allow from this computer" to skip this next time. After the first time, Andromon connects by itself as soon as the phone is plugged in, or when it opens with the phone already plugged in. While the phone is connected, Andromon closes adb in other programs (Android SDK, Android Studio, scrcpy) so nothing else can use the phone. Both can be turned off in **Settings › Phone link**.
+3. Plug in the cable, click **Connect phone** (the plug button at the top right), pick the phone, then tap **Allow** on the phone. Tick "Always allow from this computer" to skip this next time. After the first time, Andromon connects by itself as soon as the phone is plugged in, or when it opens with the phone already plugged in (turn this off in **Settings › Phone link**).
+
+**Using Android Studio or the Android SDK tools too?** Leave them open. When their adb already has the phone, Andromon connects through it and both work side by side. While shared, Developer › Network can't add reverse (phone → computer) rules. If you'd rather Andromon had the phone to itself, turn on **Settings › Phone link › Keep other programs off the phone**: Andromon then closes adb in other programs (Android SDK, Android Studio, scrcpy) and keeps it closed while connected.
 
 ### Without a cable (Android 11 and newer)
 
@@ -399,7 +401,7 @@ Settings are stored on this computer only.
 
 | Problem | Try this |
 |---|---|
-| **No Android phone found** | Use a cable that carries data (some only charge). Check that USB debugging is on. Close other phone tools (Android Studio, scrcpy, another adb). On Windows, phones with Android 9 or older may need the maker's USB driver. |
+| **No Android phone found** | Use a cable that carries data (some only charge). Check that USB debugging is on. If another program uses the phone, click **Connect phone**: Andromon shares it with Android Studio's adb, or offers to close a program it can't share with. On Windows, phones with Android 9 or older may need the maker's USB driver. |
 | The phone never asks "Allow USB debugging?" | Unplug and plug in again with the phone unlocked. In Developer options, **Revoke USB debugging authorisations**, then reconnect. |
 | A page marked \* says the companion is missing or outdated | Click **Install companion** (or **Update**). It takes a few seconds over the cable. |
 | The phone isn't listed for Wi‑Fi | Both devices must be on the same Wi‑Fi. Wireless debugging switches itself off when the phone leaves the network or restarts: turn it on again in the companion's **PC link** screen. On guest or office networks use **Connect by address**. |

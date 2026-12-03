@@ -416,7 +416,7 @@ let fdroid = null; // F-Droid page: catalogue and app downloads (fdroid.js)
 let devnetStopAll = () => {};
 function setupDevnet(handle) {
   const nodeNet = require("node:net");
-  const MAX_LINKS = 128;
+  const MAX_LINKS = 512; // port forwarding, plus one per ADB socket while sharing a phone with an adb server (src/adbserver.js)
   const RULE = /^[\w-]{1,40}$/;
   const servers = new Map(); // ruleId -> { server, sockets: Set }
   let links = 0;

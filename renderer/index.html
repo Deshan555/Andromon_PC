@@ -136,14 +136,14 @@
       <div class="card" id="wadbSetup" hidden></div>
       <div class="card" id="intro">
         <h2>Connect an Android phone</h2>
-        <div class="muted">This page talks to the phone directly over USB using the ADB protocol (via WebUSB), the same channel the old PC suites used — without installing anything on the phone.</div>
+        <div class="muted">Andromon reaches your phone through its USB debugging connection, or over Wi‑Fi. Nothing needs to be installed on the phone by hand.</div>
         <ol class="steps">
           <li>On the phone: <b>Settings → About phone</b>, tap <b>Build number</b> 7 times.</li>
           <li><b>Settings → System → Developer options</b> → turn on <b>USB debugging</b>.</li>
           <li>Plug in the USB cable, click <b>Connect phone</b> (the plug button at the top right), pick the device, then tap <b>Allow</b> on the phone.</li>
         </ol>
         <p class="muted">No cable? On Android 11 and later, click <b>Connect over Wi‑Fi</b> (the Wi‑Fi button next to it), then scan the QR code in <b>Developer options → Wireless debugging → Pair device with QR code</b>. You only pair once; after that it connects with one click.</p>
-        <p class="muted" style="margin-bottom:0">Needs Chrome or Edge on desktop. If you have Android SDK tools installed, run <code>adb kill-server</code> first — only one program can hold the USB connection.</p>
+        <p class="muted" style="margin-bottom:0">Using Android Studio or the Android SDK tools too? Leave them open: Andromon shares the phone with their adb.</p>
       </div>
       <div id="overview" hidden>
         <!-- Which phone this is, and a refresh -->
