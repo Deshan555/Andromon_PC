@@ -1,5 +1,10 @@
 import { Adb, AdbDaemonTransport, AdbServerTransport, LinuxFileType, AdbPacket, AdbPacketSerializeStream } from "@yume-chan/adb";
 import { openViaAdbServer } from "./adbserver.js";
+// Every service name (shell:…, sync:, localabstract:…) is sent with a closing NUL, as the adb tool does.
+// Tango leaves it off for newer phones, but some phones' adbd read the name as a C string over Wi‑Fi:
+// it then runs into leftover bytes of earlier packets, and about half the requests fail ("Socket open
+// failed", the companion seemingly not running). Phones that don't need the NUL strip it.
+const ADB_OPTIONS = { appendNullToServiceString: true };
 import { StructDeserializeStream, pipeFrom, Consumable } from "@yume-chan/stream-extra";
 import { AdbDaemonWebUsbDeviceManager, AdbDaemonWebUsbDevice } from "@yume-chan/adb-daemon-webusb";
 import AdbWebCredentialStore from "@yume-chan/adb-credential-web";
@@ -271,7 +276,7 @@ async function openUsbPhone(device, btn, { release = takeoverWanted(), ask = fal
       if (link.shared) return link.shared;
       const connection = link.connection;
       $("authBox").hidden = false;
-      try { return await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore }); }
+      try { return await AdbDaemonTransport.authenticate({ serial: device.serial, connection, credentialStore, ...ADB_OPTIONS }); }
       catch (e) {
         // A phone left half-way through an earlier session (a reloaded page, another program) often fails
         // the first read; opening the USB connection again clears it.
@@ -352,7 +357,7 @@ async function openExtraUsbPhone(btn) {
   const device = await AdbDaemonWebUsbDeviceManager.BROWSER.requestDevice();
   if (!device) return null;
   const link = await connectUsb(device, btn, takeoverWanted(), { ask: true });
-  const transport = link.shared || await AdbDaemonTransport.authenticate({ serial: device.serial, connection: link.connection, credentialStore });
+  const transport = link.shared || await AdbDaemonTransport.authenticate({ serial: device.serial, connection: link.connection, credentialStore, ...ADB_OPTIONS });
   const a = new Adb(transport);
   phoneVia.set(a, "usb");
   addExtraPhone(a);
@@ -476,7 +481,7 @@ async function wadbOpen(target, timeoutMs = 60_000) {
   // The timeout must be cancelled once the phone answers: firing later would close a working link.
   let authTimer;
   const transport = await Promise.race([
-    AdbDaemonTransport.authenticate({ serial: meta.serial, connection: portConnection(port), credentialStore }),
+    AdbDaemonTransport.authenticate({ serial: meta.serial, connection: portConnection(port), credentialStore, ...ADB_OPTIONS }),
     new Promise((_, reject) => {
       authTimer = setTimeout(() => {
         killWifiLink?.(); port.close();
@@ -1601,7 +1606,7 @@ const COMPANION_VERSION = 39; // keep in sync with versionCode in android/app/bu
 let companionInfo = null;
 
 class CompanionUnavailable extends Error {
-  constructor(msg = "The companion app isn't running") { super(msg); }
+  constructor(msg = "The companion app isn't running", cause) { super(msg, cause ? { cause } : undefined); }
 }
 // The person pressed Stop on the phone (PC link screen, its notification or tile). Andromon then
 // doesn't start the link again by itself: it waits until they press Start on the phone.
@@ -1619,7 +1624,7 @@ function companionCall(method, params = {}) { return track(() => companionCallRa
 async function companionCallRaw(method, params) {
   let socket;
   try { socket = await adb.createSocket(`localabstract:${COMPANION_SOCKET}`); }
-  catch { throw new CompanionUnavailable(); }
+  catch (e) { throw new CompanionUnavailable(undefined, e); } // e: why adb couldn't open it (kept for the console)
   try {
     const writer = socket.writable.getWriter();
     await writer.write(new TextEncoder().encode(JSON.stringify({ id: 1, method, params }) + "\n"));
