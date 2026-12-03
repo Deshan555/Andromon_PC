@@ -25,6 +25,7 @@ import { initKnowledge } from "./knowledge.js";
 import { initShizuku } from "./shizuku.js";
 import { initWifiTransfer } from "./wifitransfer.js";
 import { initMirror } from "./mirror.js";
+import { createLivePreview } from "./livepreview.js";
 import { initMedia } from "./media.js";
 import { initRevanced } from "./revanced.js";
 import { initFdroid } from "./fdroid.js";
@@ -189,6 +190,7 @@ function show(view) {
   memoryTab?.onShow(view);
   if (view !== "apps") dropPendingInstall();
   if (view !== "mirror" && view !== "tests" && mirrorTab.active()) stopMirror("Mirroring stopped");
+  if (view !== "overview") livePreview.stop();
   autotest?.onShow(view);
   devtools?.onShow(view);
   apptesting?.onShow(view);
@@ -896,6 +898,7 @@ async function startRejoin(via, serial, view) {
 // Forgets everything that belongs to the phone in use (on disconnect, and when switching phones).
 function resetSessionState() {
   if (mirrorTab.active()) stopMirror();
+  livePreview.stop();
   filesTab?.reset(); shotTab?.reset();
   autotest?.onDisconnected();
   devtools?.onDisconnected();
@@ -1018,8 +1021,10 @@ async function loadOverview() {
   renderQuick();
 }
 
-// A drawing of the phone showing a lock screen: the computer's clock, the phone's battery.
+// A drawing of the phone with its screen live in it (./livepreview.js). Behind the live picture, and
+// instead of it when the phone can't stream, a drawn lock screen: the computer's clock, the phone's battery.
 // Click the screen to open Screen mirror.
+const livePreview = createLivePreview();
 let ovClock = null;
 function renderOvPhone(name, level, status) {
   const box = $("ovPhone");
@@ -1045,7 +1050,17 @@ function renderOvPhone(name, level, status) {
   right.textContent = isFinite(level) ? `${status === "Charging" ? "⚡ " : ""}${level}%` : "";
   box.querySelector(".ov-name").textContent = name;
   box.querySelector(".ov-via").textContent = `Connected over ${via}`;
+  startLivePreview();
 }
+function startLivePreview() {
+  const screen = $("ovPhone").querySelector(".ov-screen");
+  if (!adb || !screen || current !== "overview" || document.hidden) return;
+  livePreview.start(adb, screen, {
+    // Fit the drawing to the phone's screen shape; a sideways picture is letterboxed instead.
+    onSize: (w, h) => { screen.style.aspectRatio = h >= w ? `${w} / ${h}` : ""; },
+  });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) livePreview.stop(); else startLivePreview(); });
 
 // Storage split by kind when Android has counted it (dumpsys diskstats, updated about once a day),
 // otherwise used and free; and memory in use.
