@@ -15,7 +15,8 @@ function refresh(sel) {
   s.label.textContent = cur ? textOf(cur) : "";
   s.btn.disabled = sel.disabled;
   s.btn.title = sel.title || "";
-  s.wrap.hidden = sel.hidden || sel.style.display === "none";
+  // A list with nothing in it yet (still loading, or no data) isn't shown at all.
+  s.wrap.hidden = sel.hidden || sel.style.display === "none" || sel.options.length === 0;
   if (openFor === sel) fill();
 }
 

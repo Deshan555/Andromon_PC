@@ -235,6 +235,8 @@ export function initMedia(ctx) {
     $("phAlbum").replaceChildren(...opts);
     if (![...counts.keys()].includes(st.album)) st.album = "";
     $("phAlbum").value = st.album;
+    // No photos or videos (yet): no album or sort menu to choose from.
+    $("phAlbum").hidden = $("phSort").hidden = !st.items.length;
   }
 
   function photoList() {
@@ -678,6 +680,7 @@ export function initMedia(ctx) {
     closeViewer(); stopSong();
     ctx.storageTab()?.reset();
     for (const st of [media.photos, media.music]) { st.items = []; st.loaded = false; st.sel.clear(); st.dups = null; }
+    fillAlbums(); // no photos now: the album and sort menus go away until the next phone's gallery is read
     thumbs.clear(); thumbWant.clear();
     for (const u of songCache.values()) URL.revokeObjectURL(u);
     songCache.clear(); songBytes.clear();
