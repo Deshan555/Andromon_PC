@@ -26,6 +26,10 @@ const { setupTray } = require("./tray.js");
 const RENDERER_DIR = path.join(__dirname, "renderer");
 const ORIGIN = "app://andromon";
 
+// The smoke tests (scripts/smoke.js) run a development copy on a throwaway profile, never the person's
+// own settings, adb key and phones. Development runs only: an installed app ignores this.
+if (!app.isPackaged && process.env.ANDROMON_TEST_PROFILE) app.setPath("userData", path.resolve(process.env.ANDROMON_TEST_PROFILE));
+
 // ---------- moving over from the app's old name, Droid Desk ----------
 // Droid Desk kept its settings in a folder named "Droid Desk" and its page data (settings saved by the
 // page, the adb key every phone already trusts) under the origin app://droiddesk. On the first start
