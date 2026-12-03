@@ -923,80 +923,165 @@ function setConnected(on) {
 }
 
 // ---------- overview ----------
+// The phone at a glance, laid out like a desktop phone manager's home page: a picture of the phone on
+// the left; on the right its name, a two-column table of details and how full storage and memory are;
+// below, big shortcuts. Click a detail to copy it.
 $("refreshInfo").addEventListener("click", () => loadOverview().catch(showError));
+$("copyInfo").addEventListener("click", () => {
+  const text = ovFacts.map(([k, v]) => `${k}: ${v}`).join("\n");
+  navigator.clipboard.writeText(`${$("devName").textContent}\n${text}`).then(() => toast("Details copied"), () => {});
+});
+let ovFacts = [];
+const BATTERY_HEALTH = { 2: "Good", 3: "Overheating", 4: "Worn out", 5: "Over voltage", 6: "Failure", 7: "Too cold" };
+const upText = (s) => !isFinite(s) ? "—" : `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
+const roundGb = (bytes) => { const gb = bytes / 1e9; const steps = [2, 3, 4, 6, 8, 12, 16, 24, 32, 64, 128, 256, 512, 1024, 2048]; return `${steps.find((s) => s >= gb * 0.92) || Math.round(gb)} GB`; };
+
 async function loadOverview() {
   if (!adb) return;
   const props = {};
   for (const line of (await sh("getprop")).split("\n")) {
     const m = line.match(/^\[(.+?)\]: \[(.*)\]$/); if (m) props[m[1]] = m[2];
   }
-  const [battery, size, density, df, uptime] = await Promise.all([
-    sh("dumpsys battery").catch(() => ""),
-    sh("wm size").catch(() => ""),
-    sh("wm density").catch(() => ""),
-    sh("df -k /data").catch(() => ""),
-    sh("cat /proc/uptime").catch(() => ""),
-  ]);
+  const [battery, size, density, df, uptime, meminfo, diskstats, su, kernel, devName] = await Promise.all([
+    sh("dumpsys battery"), sh("wm size"), sh("wm density"), sh("df -k /data"), sh("cat /proc/uptime"),
+    sh("cat /proc/meminfo"), sh("dumpsys diskstats"), sh("command -v su"), sh("uname -r"), sh("settings get global device_name"),
+  ].map((p) => p.catch(() => "")));
   // The phone's own identifiers, blurred wherever they show up while Blur personal data is on (src/pii.js).
   setKnownPii([adb.serial, props["ro.serialno"], props["ro.boot.serialno"]]);
-  Promise.all([sh("settings get global device_name"), sh("settings get secure bluetooth_name"), sh("cmd wifi status")].map((p) => p.catch(() => "")))
-    .then(([name, bt, wifi]) => setKnownPii([personalName(name), personalName(bt), wifi.match(/connected to "([^"]+)"/)?.[1]])).catch(() => {});
-  const level = battery.match(/level:\s*(\d+)/)?.[1];
-  const status = { 2: "Charging", 3: "Discharging", 4: "Not charging", 5: "Full" }[battery.match(/status:\s*(\d+)/)?.[1]] || "";
-  const temp = battery.match(/temperature:\s*(\d+)/)?.[1];
+  Promise.all([sh("settings get secure bluetooth_name"), sh("cmd wifi status")].map((p) => p.catch(() => "")))
+    .then(([bt, wifi]) => setKnownPii([personalName(devName), personalName(bt), wifi.match(/connected to "([^"]+)"/)?.[1]])).catch(() => {});
+  const level = Number(battery.match(/level:\s*(\d+)/)?.[1]);
+  const status = { 2: "Charging", 3: "On battery", 4: "Not charging", 5: "Full" }[battery.match(/status:\s*(\d+)/)?.[1]] || "";
+  const temp = Number(battery.match(/temperature:\s*(\d+)/)?.[1]) / 10;
+  const health = BATTERY_HEALTH[battery.match(/health:\s*(\d+)/)?.[1]] || "";
   const res = (size.match(/Override size:\s*(\S+)/) || size.match(/Physical size:\s*(\S+)/))?.[1];
   const dpi = (density.match(/Override density:\s*(\d+)/) || density.match(/Physical density:\s*(\d+)/))?.[1];
   const dfCols = df.trim().split("\n").pop()?.trim().split(/\s+/) || [];
   const total = Number(dfCols[1]) * 1024, used = Number(dfCols[2]) * 1024;
+  const kb = (k) => Number(meminfo.match(new RegExp(`${k}:\\s*(\\d+)`))?.[1]) * 1024;
+  const ram = kb("MemTotal"), ramFree = kb("MemAvailable");
   const up = Number(uptime.split(" ")[0]);
+  const v = props["ro.build.version.release"] || "?";
+  const boot = props["ro.boot.flash.locked"] === "1" || props["ro.boot.verifiedbootstate"] === "green" ? "Locked"
+    : props["ro.boot.flash.locked"] === "0" || props["ro.boot.verifiedbootstate"] === "orange" ? "Unlocked" : "—";
+  const soc = [props["ro.soc.manufacturer"], props["ro.soc.model"]].filter(Boolean).join(" ") || props["ro.board.platform"] || props["ro.hardware"] || "—";
+  const crypto = props["ro.crypto.state"] === "encrypted" ? (props["ro.crypto.type"] === "file" ? "File-based" : "Full disk") : props["ro.crypto.state"] ? "Off" : "—";
+  const model = props["ro.product.model"] || adb.serial;
 
-  $("devName").textContent = `${props["ro.product.manufacturer"] || ""} ${props["ro.product.model"] || adb.serial}`.trim();
-  const items = [
-    ["Android version", `${props["ro.build.version.release"] || "?"} (API ${props["ro.build.version.sdk"] || "?"})`],
-    ["Security patch", props["ro.build.version.security_patch"] || "—"],
-    ["Brand / device", `${props["ro.product.brand"] || "?"} / ${props["ro.product.device"] || "?"}`],
-    ["CPU ABI", props["ro.product.cpu.abi"] || "—"],
-    ["Serial", adb.serial],
-    ["Screen", res ? `${res}${dpi ? ` @ ${dpi} dpi` : ""}` : "—"],
-    ["Battery", level ? `${level}%${status ? " · " + status : ""}${temp ? ` · ${(temp / 10).toFixed(1)}°C` : ""}` : "—", level ? level / 100 : null],
-    ["Storage (/data)", total ? `${fmtSize(used)} of ${fmtSize(total)} used` : "—", total ? used / total : null],
-    ["Uptime", isFinite(up) ? `${Math.floor(up / 86400)}d ${Math.floor(up % 86400 / 3600)}h ${Math.floor(up % 3600 / 60)}m` : "—"],
-    ["Build", props["ro.build.display.id"] || "—"],
+  const maker = /^(unknown|)$/i.test(props["ro.product.manufacturer"] || "") ? "" : props["ro.product.manufacturer"];
+  $("devName").textContent = model.toLowerCase().startsWith((maker || "").toLowerCase() + " ") || !maker ? model : `${maker} ${model}`;
+  $("devChips").replaceChildren(...[total ? roundGb(total) : "", ram ? `${roundGb(ram)} RAM` : "", `Android ${v}`]
+    .filter(Boolean).map((t) => el("span", { className: "chip", textContent: t })));
+  const batt = $("ovBatt");
+  batt.hidden = !isFinite(level);
+  batt.className = `ov-batt${level <= 15 ? " low" : ""}`;
+  batt.replaceChildren(el("span", { textContent: status }), el("b", { textContent: `${level}%` }),
+    el("i", { "aria-hidden": "true", style: `--lvl:${level}%` }));
+
+  // [label, value, [view to open, its link text]]: two columns, the phone's identity on the left.
+  const left = [
+    ["Rooted", su.trim() ? "Yes" : "No"],
+    ["Bootloader", boot],
+    ["Encryption", crypto],
+    ["Model", model],
+    ["Device code", props["ro.product.device"] || "—"],
+    ["Serial", props["ro.serialno"] || props["ro.boot.serialno"] || adb.serial],
+    ["Build number", props["ro.build.display.id"] || "—"],
+    ["Baseband", (props["gsm.version.baseband"] || "").split(",")[0] || "—"],
+    ["Kernel", kernel.trim() || "—"],
   ];
-  $("ovHero").replaceChildren(
-    heroCard("Battery", ICON_BOLT, level, "%", level ? status || "Charge level" : "Unknown", level ? level / 100 : null,
-      temp ? `${(temp / 10).toFixed(1)}°C` : "—", "temperature"),
-    heroCard("Storage", ICON_SD, total ? Math.round(used / total * 100) : null, "%", total ? `used of ${fmtSize(total)}` : "Unknown", total ? used / total : null,
-      total ? fmtSize(total - used) : "—", "free"),
-  );
-  // Chips under the name: what people check first.
-  const via = phoneVia.get(adb) === "wifi" ? "Wi‑Fi" : "USB";
-  $("devChips").replaceChildren(...[
-    `Android ${props["ro.build.version.release"] || "?"}`, via,
-    isFinite(up) ? `On for ${Math.floor(up / 86400)}d ${Math.floor(up % 86400 / 3600)}h` : "",
-  ].filter(Boolean).map((t) => el("span", { className: "chip", textContent: t })));
-  // The details as a compact list; click a row to copy its value.
-  const grid = $("infoGrid"); grid.replaceChildren();
-  for (const [k, v] of items.filter(([k]) => k !== "Battery" && k !== "Storage (/data)")) {
-    const row = el("button", { type: "button", title: "Click to copy" }, el("span", { className: "k", textContent: k }), el("span", { className: "v", textContent: v }));
-    row.onclick = () => navigator.clipboard.writeText(String(v)).then(() => toast(`${k} copied`), () => {});
-    grid.append(row);
-  }
+  const right = [
+    ["Android", `${v} (API ${props["ro.build.version.sdk"] || "?"})`],
+    ["Security patch", props["ro.build.version.security_patch"] || "—"],
+    ["Manufacturer", props["ro.product.brand"] || props["ro.product.manufacturer"] || "—"],
+    ["Chipset", soc],
+    ["CPU ABI", props["ro.product.cpu.abi"] || "—"],
+    ["Screen", res ? `${res}${dpi ? ` · ${dpi} dpi` : ""}` : "—"],
+    ["Memory", ram ? `${fmtSize(ram)} · ${fmtSize(ramFree)} free` : "—", ["memory", "Details"]],
+    ["Battery", [health, isFinite(temp) ? `${temp.toFixed(1)} °C` : ""].filter(Boolean).join(" · ") || "—", ["battery", "Details"]],
+    ["Uptime", upText(up)],
+  ];
+  ovFacts = [...right, ...left];
+  const column = (rows) => el("div", { className: "ov-col" }, ...rows.map(([k, val, link]) => {
+    const row = el("button", { type: "button", className: "ov-row", title: `${val}\nClick to copy` },
+      el("span", { className: "k", textContent: k }), el("span", { className: "v", textContent: val }));
+    row.onclick = () => navigator.clipboard.writeText(String(val)).then(() => toast(`${k} copied`), () => {});
+    if (!link) return row;
+    const go = el("button", { type: "button", className: "ov-link", textContent: link[1], title: `Open ${k}` });
+    go.onclick = () => show(link[0]);
+    return el("div", { className: "ov-row-wrap" }, row, go);
+  }));
+  $("infoGrid").replaceChildren(column(left), column(right));
+
+  renderOvPhone(personalName(devName) || model, level, status);
+  renderOvSpace({ total, used, diskstats, ram, ramFree });
   renderQuick();
+}
+
+// A drawing of the phone showing a lock screen: the computer's clock, the phone's battery.
+// Click the screen to open Screen mirror.
+let ovClock = null;
+function renderOvPhone(name, level, status) {
+  const box = $("ovPhone");
+  let screen = box.querySelector(".ov-screen");
+  if (!screen) {
+    screen = el("button", { type: "button", className: "ov-screen", title: "Open Screen mirror", "aria-label": "The phone's screen. Open Screen mirror" },
+      el("div", { className: "ov-status" }, el("span"), el("span")),
+      el("div", { className: "ov-lock" }, el("b", { className: "ov-time" }), el("span", { className: "ov-date" })));
+    screen.onclick = () => show("mirror");
+    box.replaceChildren(el("div", { className: "ov-handset" }, screen),
+      el("p", { className: "ov-name" }), el("p", { className: "ov-via" }));
+  }
+  const time = screen.querySelector(".ov-time"), date = screen.querySelector(".ov-date");
+  const tick = () => {
+    const now = new Date();
+    time.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+    date.textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  };
+  tick(); clearInterval(ovClock); ovClock = setInterval(() => { if (time.isConnected) tick(); else clearInterval(ovClock); }, 15_000);
+  const via = phoneVia.get(adb) === "wifi" ? "Wi‑Fi" : "USB";
+  const [left, right] = screen.querySelector(".ov-status").children;
+  left.textContent = via;
+  right.textContent = isFinite(level) ? `${status === "Charging" ? "⚡ " : ""}${level}%` : "";
+  box.querySelector(".ov-name").textContent = name;
+  box.querySelector(".ov-via").textContent = `Connected over ${via}`;
+}
+
+// Storage split by kind when Android has counted it (dumpsys diskstats, updated about once a day),
+// otherwise used and free; and memory in use.
+function renderOvSpace({ total, used, diskstats, ram, ramFree }) {
+  const size = (k) => Number(diskstats.match(new RegExp(`^${k} Size:\\s*(\\d+)`, "m"))?.[1]) || 0;
+  const apps = size("App") + size("App Data") + size("App Cache");
+  const media = size("Photos") + size("Videos"), audio = size("Audio");
+  let parts;
+  if (total && apps + media + audio > 0 && apps + media + audio <= used)
+    parts = [["Apps", apps, "apps"], ["Photos & videos", media, "media"], ["Audio", audio, "audio"], ["System & other", used - apps - media - audio, "other"]];
+  else if (total) parts = [["Used", used, "used"]];
+  const bar = (title, sum, parts, cap, free) => el("div", { className: "ov-bar" },
+    el("div", { className: "ov-bar-head" }, el("b", { textContent: title }), el("span", { textContent: sum })),
+    el("div", { className: "ov-track", role: "img", "aria-label": `${title}: ${sum}` },
+      ...parts.filter((p) => p[1] > 0).map(([label, n, kind]) => el("i", { className: kind, title: `${label}: ${fmtSize(n)}`, style: `width:${Math.max(0.6, n / cap * 100)}%` }))),
+    el("div", { className: "ov-legend" }, ...parts.map(([label, n, kind]) => el("span", { className: kind, title: fmtSize(n), textContent: label })),
+      el("span", { className: "free", textContent: `Free ${fmtSize(free)}` })));
+  $("ovSpace").replaceChildren(...[
+    parts && bar("Storage", `${fmtSize(used)} of ${fmtSize(total)}`, parts, total, total - used),
+    ram && bar("Memory", `${fmtSize(ram - ramFree)} of ${fmtSize(ram)}`, [["In use", ram - ramFree, "used"]], ram, ramFree),
+  ].filter(Boolean));
 }
 
 // Shortcuts on the Overview: the tools people open most, one click away. Icons are the sidebar's own.
 const QUICK = [
-  ["mirror", "Screen mirror", "See and use the phone here"], ["screen", "Screenshot", "Save what's on screen"],
-  ["files", "Files", "Copy to and from the phone"], ["photos", "Photos", "Browse and back up"],
-  ["apps", "Apps", "Install or remove"], ["messages", "Messages", "Read and reply"],
+  ["mirror", "Screen mirror"], ["files", "Files"], ["photos", "Photos"], ["messages", "Messages"],
+  ["apps", "Apps"], ["backup", "Backup"], ["debloat", "Debloat"], ["controls", "Controls"],
 ];
 function renderQuick() {
   const box = $("ovQuick");
   if (box.childNodes.length) return;
-  for (const [view, label, sub] of QUICK) {
-    const icon = $("nav").querySelector(`[data-view="${view}"] svg`)?.cloneNode(true);
-    const b = el("button", { type: "button" }, ...(icon ? [icon] : []), el("span", {}, label, el("small", { textContent: sub })));
+  for (const [view, label] of QUICK) {
+    const nav = $("nav").querySelector(`[data-view="${view}"]`);
+    if (!nav) continue;
+    const icon = nav.querySelector("svg")?.cloneNode(true);
+    const b = el("button", { type: "button", title: nav.textContent.trim() }, el("span", { className: "ov-qi" }, ...(icon ? [icon] : [])), el("span", { textContent: label }));
     b.onclick = () => show(view);
     box.append(b);
   }
@@ -1080,21 +1165,6 @@ async function renderRamCard() {
       el("span", { className: "muted small", textContent: automations?.uses("ramManager") ? "An automation turns it on (Automations page)." : "" }),
       status),
   );
-}
-
-// Icons are Lucide (lucide.dev, ISC License): outlines, stroked by the stylesheet. An icon is a list of path strings.
-const svgIcon = (paths) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); for (const d of paths) { const p = document.createElementNS(s.namespaceURI, "path"); p.setAttribute("d", d); s.append(p); } return s; };
-const ICON_BOLT = ["M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"];
-const ICON_SD = ["M10 16h.01", "M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z", "M21.946 12.013H2.054", "M6 16h.01"];
-/** Pastel card with a big number and a ring, as on the companion's home screen. */
-function heroCard(label, icon, value, unit, sub, frac, ringValue, ringLabel) {
-  const ring = el("div", { className: "ring" }, el("div", {}, el("b", { textContent: ringValue }), el("span", { textContent: ringLabel })));
-  ring.style.setProperty("--p", frac != null && isFinite(frac) ? Math.min(1, frac) : 0);
-  return el("div", { className: "card" },
-    el("div", {}, el("div", { className: "what" }, svgIcon(icon), label),
-      el("div", { className: "big" }, value != null ? String(value) : "—", el("small", { textContent: value != null ? unit : "" })),
-      el("div", { className: "sub", textContent: sub })),
-    ring);
 }
 
 // ---------- apps ----------
