@@ -261,7 +261,9 @@ export function initSettings(ctx) {
     return [card(null,
       row("Mode", "Light, dark, or the same as this computer", modes),
       row("Colour theme", "The accent colour of cards, highlights and the logo. Custom uses any colour you pick; Andromon makes matching light and dark shades that keep text readable", swatches),
-      row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })))];
+      row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })),
+      ctx.devMode && row("Developer mode", "Shows the Developer tools in the sidebar: test automation, app testing, developer tools and the ADB shell",
+        makeSwitch(ctx.devMode.get(), (on) => ctx.devMode.set(on))))];
   }
 
   // ---------- AI features: the opt-in over all of them (./ai.js) ----------
@@ -574,7 +576,7 @@ export function initSettings(ctx) {
   // ---------- the categories, as the home page lists them ----------
   // status() puts a short word at the end of the row: [text, "good" | "warn" | ""].
   const PAGES = [
-    { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme and the sidebar", icon: () => svg(ICONS.moon), build: appearancePage },
+    { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme, the sidebar and developer mode", icon: () => svg(ICONS.moon), build: appearancePage },
     { group: "This app", id: "accessibility", title: "Accessibility", sub: "Text size, zoom, contrast, motion and blur", icon: () => svg(ICONS.accessibility), build: accessibilityPage,
       status: () => (a11yChanged() ? ["Changed", ""] : null) },
     { group: "This app", id: "background", title: "Running in the background", sub: "The menu bar icon, the close button, and starting with the computer", icon: () => svg(ICONS.power), build: backgroundPage, when: () => !!api.tray,

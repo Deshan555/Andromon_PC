@@ -127,10 +127,35 @@ function setNavGroup(g, open) {
   g.classList.toggle("closed", !open);
   g.querySelector(".nhead").setAttribute("aria-expanded", String(open));
 }
+// Developer mode (Settings › Appearance) shows the Developer group: test automation, app testing,
+// developer tools and the shell. Off for new installs, so the sidebar starts with what most people use;
+// on for anyone who had already unfolded that group, so nobody loses tools they use. Decided once, then kept.
+const DEV_MODE_KEY = "andromon.devMode";
+const DEV_VIEWS = new Set(["tests", "qa", "dev", "shell"]);
 {
-  let closed = ["dev"];
+  try {
+    if (localStorage.getItem(DEV_MODE_KEY) === null) {
+      const folded = JSON.parse(localStorage.getItem(NAV_FOLD_KEY));
+      localStorage.setItem(DEV_MODE_KEY, Array.isArray(folded) && !folded.includes("dev") ? "1" : "0");
+    }
+  } catch {}
+  // Folded at first: the Developer group, and More tools (the extras; see renderer/index.html).
+  let closed = ["dev", "more"];
   try { const v = JSON.parse(localStorage.getItem(NAV_FOLD_KEY)); if (Array.isArray(v)) closed = v; } catch {}
   for (const g of $("nav").querySelectorAll(".ngroup")) setNavGroup(g, !closed.includes(g.dataset.group));
+}
+const devModeOn = () => { try { return localStorage.getItem(DEV_MODE_KEY) === "1"; } catch { return false; } };
+function applyDevMode() {
+  const g = document.querySelector('.ngroup[data-group="dev"]');
+  if (g) g.hidden = !devModeOn();
+}
+applyDevMode();
+function setDevMode(on) {
+  try { localStorage.setItem(DEV_MODE_KEY, on ? "1" : "0"); } catch {}
+  applyDevMode();
+  if (on) setNavGroup(document.querySelector('.ngroup[data-group="dev"]'), true); // just turned on: show what it added
+  else if (DEV_VIEWS.has(current)) show("overview");
+  return !!on;
 }
 $("nav").addEventListener("click", (e) => {
   const head = e.target.closest(".nhead");
@@ -3448,6 +3473,7 @@ settingsUi = initSettings({
   wifiAuto: wadbApi ? { get: () => !!wadbUi.auto, set: async (on) => { wadbUi.auto = await wadbApi.setAuto(on); if (wadbUi.auto) maybeAutoConnect(); return wadbUi.auto; } } : null,
   usbAuto: navigator.usb ? { get: () => flagOn(USB_AUTO_KEY), set: (on) => { setFlag(USB_AUTO_KEY, on); if (on) autoConnectUsb().catch(console.warn); return !!on; } } : null,
   clipShare: clipSync.available ? { get: () => localStorage.getItem(CLIP_KEY) === "1", set: (on) => { setFlag(CLIP_KEY, on); clipSync.sync(); return !!on; } } : null,
+  devMode: { get: devModeOn, set: setDevMode },
   adbTakeover: adbRelease?.guard ? { get: () => takeoverWanted(), set: (on) => { setFlag(TAKEOVER_KEY, on); syncTakeover(); return !!on; } } : null,
 });
 // ---------- Controls page (see ./controls.js) ----------

@@ -66,7 +66,7 @@ The dot next to "Andromon" in the sidebar is green while a phone is connected. *
 
 ## 3. The window
 
-- **Sidebar:** the pages, in four groups. Click a group's heading to fold it; **Developer** starts folded. Pages that need a phone are greyed out until one is connected. **Wi‑Fi transfer**, **F-Droid** and **Settings** work without a phone.
+- **Sidebar:** the pages, in groups. Click a group's heading to fold it. **More tools** (ReVanced, F-Droid, Shizuku, Automations, SD card recovery, Wallpapers & tones) starts folded. The **Developer** group (Test automation, App testing, Developer, Shell) appears when you turn on **Settings › Appearance › Developer mode**. Pages that need a phone are greyed out until one is connected. **Wi‑Fi transfer**, **F-Droid** and **Settings** work without a phone.
 - **Collapse** (bottom of the sidebar, or Ctrl/⌘ + B) shrinks the sidebar to icons.
 - **Closing the window** doesn't quit Andromon: it keeps running with an icon in the menu bar (macOS) or the system tray (Windows, Linux), so Automations, AI access, call alerts and phone notifications keep working. The icon's menu shows the phone and how many rules are on, opens Andromon or Search, turns AI access on or off, and **Quit Andromon** quits for real. Turn this off in **Settings › Running in the background**.
 - **AI features are off until you turn them on**, in **Settings › AI features › Turn on AI features**. Until then AI apps can't reach the phone; turning them off again stops AI access.
@@ -380,7 +380,7 @@ Settings opens on a list of categories in four groups, like the companion app's 
 
 | Group | Category | What is in it |
 |---|---|---|
-| **This app** | Appearance | Mode (light, dark or the same as the computer), colour theme (Lime, Ocean, Sunset, Violet, Graphite, or **Custom**: pick any colour and Andromon makes matching light and dark shades that keep text readable), Collapse the sidebar (also Ctrl/⌘ + B). |
+| **This app** | Appearance | Mode (light, dark or the same as the computer), colour theme (Lime, Ocean, Sunset, Violet, Graphite, or **Custom**: pick any colour and Andromon makes matching light and dark shades that keep text readable), Collapse the sidebar (also Ctrl/⌘ + B), Developer mode (shows the Developer tools in the sidebar). |
 | | Accessibility | Reading: text size, app zoom, bold text, plain font, high contrast, underline links. Buttons and keyboard: button size, icon buttons, strong focus outline. Motion and privacy: reduce motion, Blur personal data. |
 | | Running in the background | Keep running when the window is closed (on at first), with the menu bar / tray icon. Start with this computer (installed app, macOS and Windows), opening hidden. |
 | | Saving files | Desktop app. Ask where to save each file, or save straight into one folder you choose. |

@@ -95,6 +95,7 @@ nav button:disabled { opacity: .4; cursor: not-allowed; }
 .ngroup { display: flex; flex-direction: column; gap: 2px; }
 .nitems { display: flex; flex-direction: column; gap: 2px; }
 .ngroup.closed .nitems { display: none; }
+.ngroup[hidden] { display: none !important; } /* the Developer group without Developer mode */
 /* Group headings use the same text size as the tools under them; weight and colour set them apart. */
 nav button.nhead { justify-content: space-between; padding: 10px 14px 4px; border-radius: 12px; font-size: inherit; font-weight: 500; color: var(--nav-icon); }
 nav button.nhead:hover { background: none; color: #fff; }
