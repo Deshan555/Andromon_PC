@@ -88,7 +88,7 @@ aside { background: var(--nav-bg); color: #fff; border-radius: 28px; padding: 20
 }
 nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 nav::-webkit-scrollbar { display: none; }
-nav button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 8px 14px; font-size: 12.5px; border-radius: 12px; cursor: pointer; color: var(--nav-icon); flex: none; transition: background .15s, color .15s; }
+nav button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 8px 14px; font-size: 11px; border-radius: 12px; cursor: pointer; color: var(--nav-icon); flex: none; transition: background .15s, color .15s; }
 /* Icons are Lucide (lucide.dev, ISC): outlines drawn with a 2px round stroke. */
 nav button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 nav button:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,.08); }
@@ -100,7 +100,7 @@ nav button:disabled { opacity: .4; cursor: not-allowed; }
 .ngroup.closed .nitems { display: none; }
 .ngroup[hidden] { display: none !important; } /* the Developer group without Developer mode */
 /* Group headings use the same text size as the tools under them; weight and colour set them apart. */
-nav button.nhead { justify-content: space-between; padding: 10px 14px 4px; border-radius: 12px; font-size: inherit; font-weight: 500; color: var(--nav-icon); }
+nav button.nhead { justify-content: space-between; padding: 10px 14px 4px; border-radius: 12px; font-weight: 500; color: var(--nav-icon); }
 nav button.nhead:hover { background: none; color: #fff; }
 .nhead::after { content: ""; width: 6px; height: 6px; margin-right: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; flex: none; }
 .ngroup.closed .nhead::after { transform: rotate(-45deg); }
