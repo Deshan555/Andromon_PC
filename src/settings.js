@@ -24,7 +24,9 @@ const FOLLOW = [["system", "Same as computer"], ["on", "On"], ["off", "Off"]];
 const ZOOMS = ["67", "75", "80", "90", "100", "110", "125", "150", "175", "200"]; // same list as renderer/theme.js
 const BUTTON_SIZES = [["default", "Default"], ["small", "Small"], ["smallest", "Smallest"]];
 // Accessibility settings and their defaults. renderer/theme.js reads the same keys before the page paints.
-const A11Y = { text: "100", zoom: "100", buttons: "default", icons: "off", contrast: "system", motion: "system", bold: "off", focus: "off", links: "off", font: "poppins" };
+const A11Y = { text: "100", zoom: "100", buttons: "default", icons: "off", contrast: "system", motion: "system", bold: "off", focus: "off", links: "off" };
+// Settings › Appearance › Font (applied before paint by renderer/theme.js as data-font).
+const FONTS = [["poppins", "Poppins", "Poppins"], ["dmsans", "DM Sans", '"DM Sans"'], ["sf", /Mac/.test(navigator.platform) ? "SF Pro" : "System", '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif']];
 
 // Lucide icons (lucide.dev, ISC) for the categories that have no sidebar icon to borrow.
 const ICONS = {
@@ -57,6 +59,9 @@ export function initSettings(ctx) {
     const a = get("andromon.accent");
     return THEMES.some((t) => t.id === a) || (a === "custom" && globalThis.ddAccent) ? a : "lime";
   };
+  // The old Accessibility › Plain font switch means the system font.
+  const font = () => { const f = get("andromon.font") || (get("andromon.a11y.font") === "plain" ? "sf" : "poppins"); return FONTS.some(([id]) => id === f) ? f : "poppins"; };
+  function setFont(f) { set("andromon.font", f); try { localStorage.removeItem("andromon.a11y.font"); } catch {} globalThis.ddA11y?.apply(); render(); }
   function setMode(m) {
     if (m === "light" || m === "dark") root.dataset.theme = m; else delete root.dataset.theme;
     set("andromon.theme", m); render();
@@ -258,8 +263,16 @@ export function initSettings(ctx) {
       b.onclick = () => setAccent(t.id);
       return b;
     }), globalThis.ddAccent && customSwatch());
+    // Each choice is written in its own font, so it shows what it looks like.
+    const fonts = el("div", { className: "set-seg" }, ...FONTS.map(([id, label, family]) => {
+      const b = el("button", { className: "btn sm" + (font() === id ? " primary" : ""), type: "button", textContent: label, style: `font-family: ${family}` });
+      b.setAttribute("aria-pressed", String(font() === id));
+      b.onclick = () => setFont(id);
+      return b;
+    }));
     return [card(null,
       row("Mode", "Light, dark, or the same as this computer", modes),
+      row("Font", "One font for the whole app. SF Pro is the Mac's own font; on Windows and Linux this choice is the computer's own font", fonts),
       row("Colour theme", "The accent colour of cards, highlights and the logo. Custom uses any colour you pick; Andromon makes matching light and dark shades that keep text readable", swatches),
       row("Collapse the sidebar", "Show only icons. Shortcut: Ctrl/⌘ + B", makeSwitch(isRail(), (on) => { setRail(on); return on; })),
       ctx.devMode && row("Developer mode", "Shows the Developer tools in the sidebar: test automation, app testing, developer tools and the ADB shell",
@@ -317,7 +330,6 @@ export function initSettings(ctx) {
         row("App zoom", `Makes the whole window bigger or smaller. Also ${mod} + and ${mod} −, and ${mod} 0 to go back to 100%`,
           select(ZOOMS.map((z) => [z, z === "100" ? "100% (default)" : z + "%"]), ZOOMS.includes(a11y("zoom")) ? a11y("zoom") : "100", (v) => setA11y("zoom", v))),
         row("Bold text", "Thicker letters everywhere", sw("bold")),
-        row("Plain font", "The computer's own font instead of Poppins. Some people find it easier to read", sw("font", "plain", "poppins")),
         row("High contrast", "Darker text, visible edges around cards and buttons, solid backgrounds", select(FOLLOW, a11y("contrast"), (v) => setA11y("contrast", v))),
         row("Underline links", "So links stand out without relying on colour", sw("links"))),
       card("Buttons and keyboard",
@@ -576,7 +588,7 @@ export function initSettings(ctx) {
   // ---------- the categories, as the home page lists them ----------
   // status() puts a short word at the end of the row: [text, "good" | "warn" | ""].
   const PAGES = [
-    { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme, the sidebar and developer mode", icon: () => svg(ICONS.moon), build: appearancePage },
+    { group: "This app", id: "appearance", title: "Appearance", sub: "Light or dark, colour theme, font, the sidebar and developer mode", icon: () => svg(ICONS.moon), build: appearancePage },
     { group: "This app", id: "accessibility", title: "Accessibility", sub: "Text size, zoom, contrast, motion and blur", icon: () => svg(ICONS.accessibility), build: accessibilityPage,
       status: () => (a11yChanged() ? ["Changed", ""] : null) },
     { group: "This app", id: "background", title: "Running in the background", sub: "The menu bar icon, the close button, and starting with the computer", icon: () => svg(ICONS.power), build: backgroundPage, when: () => !!api.tray,

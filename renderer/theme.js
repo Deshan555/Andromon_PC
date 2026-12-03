@@ -2,7 +2,7 @@
 // Mode: data-theme="light" | "dark", or none to follow the system. Colour theme: data-accent, and for
 // "custom" a <style id="accent-custom"> made from the picked colour.
 // Accessibility (Settings › Accessibility) sets data-text, data-contrast, data-motion, data-bold,
-// data-focus, data-links, data-font, data-zoom (app zoom), data-buttons (button size) and data-icons
+// data-focus, data-links, data-font (Settings › Appearance › Font), data-zoom (app zoom), data-buttons (button size) and data-icons
 // (icon-only buttons, src/iconbuttons.js); the styles for them are at the end of index.html.
 (function () {
   var root = document.documentElement;
@@ -92,7 +92,9 @@
     flag("data-bold", get("andromon.a11y.bold") === "on", "");
     flag("data-focus", get("andromon.a11y.focus") === "on", "strong");
     flag("data-links", get("andromon.a11y.links") === "on", "underline");
-    flag("data-font", get("andromon.a11y.font") === "plain", "plain");
+    // The app's one font: Poppins (default), DM Sans, or SF Pro / the system font ("plain" was the old switch).
+    var font = get("andromon.font") || (get("andromon.a11y.font") === "plain" ? "sf" : "");
+    flag("data-font", font === "dmsans" || font === "sf", font);
     var zoom = get("andromon.a11y.zoom"), buttons = get("andromon.a11y.buttons");
     flag("data-zoom", ZOOMS.indexOf(zoom) >= 0 && zoom !== "100", zoom);
     flag("data-buttons", buttons === "small" || buttons === "smallest", buttons);

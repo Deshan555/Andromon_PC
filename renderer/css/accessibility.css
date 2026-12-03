@@ -44,8 +44,10 @@
 .btn-pop.above::before { top: auto; bottom: -4px; }
 @media (prefers-reduced-motion: no-preference) { .btn-pop:not([hidden]) { animation: btn-pop-in .12s ease-out; } }
 @keyframes btn-pop-in { from { opacity: 0; transform: translateY(-2px); } }
-/* Plain font: the computer's own, often easier to read than Poppins. */
-:root[data-font="plain"] { --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+/* Settings › Appearance › Font: one font for the whole app (code and paths keep --mono). Poppins is the default. */
+:root[data-font="dmsans"] { --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* SF Pro is the Mac's own font and can't be shipped; elsewhere this is the computer's own font. */
+:root[data-font="sf"] { --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 /* More contrast: darker secondary text, visible edges, solid cards. */
 :root[data-contrast="more"] {
   --text: #000000; --ink: #000000; --muted: #333436; --faint: #545558; --border: #77787b;
