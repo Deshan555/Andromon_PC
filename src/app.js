@@ -1050,6 +1050,7 @@ function renderOvPhone(name, level, status) {
   right.textContent = isFinite(level) ? `${status === "Charging" ? "⚡ " : ""}${level}%` : "";
   box.querySelector(".ov-name").textContent = name;
   box.querySelector(".ov-via").textContent = `Connected over ${via}`;
+  queueFitOvPhone();
   startLivePreview();
 }
 function startLivePreview() {
@@ -1057,10 +1058,25 @@ function startLivePreview() {
   if (!adb || !screen || current !== "overview" || document.hidden) return;
   livePreview.start(adb, screen, {
     // Fit the drawing to the phone's screen shape; a sideways picture is letterboxed instead.
-    onSize: (w, h) => { screen.style.aspectRatio = h >= w ? `${w} / ${h}` : ""; },
+    onSize: (w, h) => { screen.style.aspectRatio = h >= w ? `${w} / ${h}` : ""; queueFitOvPhone(); },
   });
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) livePreview.stop(); else startLivePreview(); });
+
+// The phone is drawn as tall as the details beside it (its width follows from the screen's shape).
+// Stacked on a narrow window, it keeps its own height.
+const ovStacked = matchMedia("(max-width: 820px)");
+function fitOvPhone() {
+  const phone = $("ovPhone"), info = phone?.parentElement?.querySelector(".ov-info"), screen = phone?.querySelector(".ov-screen");
+  if (!info || !screen) return;
+  if (ovStacked.matches || !info.offsetHeight) { phone.style.removeProperty("--ov-screen-h"); return; }
+  const h = Math.max(300, Math.round(info.offsetHeight - (phone.offsetHeight - screen.offsetHeight)));
+  if (Math.abs(h - screen.offsetHeight) > 3) phone.style.setProperty("--ov-screen-h", `${h}px`);
+}
+let ovFitQueued = false;
+const queueFitOvPhone = () => { if (ovFitQueued) return; ovFitQueued = true; requestAnimationFrame(() => { ovFitQueued = false; fitOvPhone(); }); };
+new ResizeObserver(queueFitOvPhone).observe($("ovPhone").parentElement.querySelector(".ov-info"));
+ovStacked.addEventListener("change", queueFitOvPhone);
 
 // Storage split by kind when Android has counted it (dumpsys diskstats, updated about once a day),
 // otherwise used and free; and memory in use.

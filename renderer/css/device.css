@@ -367,8 +367,9 @@ details summary { cursor: pointer; color: var(--muted); }
    memory), a row of big shortcuts, then Phone links. Laid out like a desktop phone manager's home page. */
 .ov-device { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; padding: 22px 24px; }
 .ov-phone { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
-.ov-handset { padding: 7px; border-radius: 30px; background: #1d1e20; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 14px 30px -12px rgba(0,0,0,.45); }
-.ov-screen { position: relative; display: flex; flex-direction: column; height: 340px; width: auto; aspect-ratio: 9 / 19.5; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: var(--hero-grad); color: var(--text); font: inherit; text-align: inherit; cursor: pointer; }
+/* The phone is as tall as the card beside it: app.js sets --ov-screen-h from the details' height. */
+.ov-handset { width: fit-content; padding: 7px; border-radius: 30px; background: #1d1e20; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 14px 30px -12px rgba(0,0,0,.45); }
+.ov-screen { position: relative; display: flex; flex-direction: column; height: var(--ov-screen-h, 340px); width: auto; aspect-ratio: 9 / 19.5; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: var(--hero-grad); color: var(--text); font: inherit; text-align: inherit; cursor: pointer; }
 .ov-screen:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 /* The live picture (./src/livepreview.js) covers the drawn lock screen once it arrives. */
 .ov-live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; opacity: 0; transition: opacity .3s; }
@@ -379,8 +380,8 @@ details summary { cursor: pointer; color: var(--muted); }
 .ov-lock { display: flex; flex-direction: column; align-items: center; margin-top: 34px; text-align: center; padding: 0 8px; }
 .ov-time { font-size: 44px; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
 .ov-date { font-size: 11px; font-weight: 500; margin-top: 6px; opacity: .8; }
-.ov-name { margin: 14px 0 0; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-via { margin: 2px 0 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+.ov-name { width: 0; min-width: 100%; margin: 14px 0 0; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-via { width: 0; min-width: 100%; margin: 2px 0 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
 .ov-phone:has(.ov-screen.live) .ov-via::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--danger); vertical-align: 1px; animation: ov-rec 1.6s ease-in-out infinite; }
 @keyframes ov-rec { 50% { opacity: .35; } }
 .ov-info { min-width: 0; container-type: inline-size; }
