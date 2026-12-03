@@ -103,10 +103,11 @@ export async function saveStream(name, kind) {
   return undefined;
 }
 // While busy, a button shows a spinning circle and `label`, and can't be clicked again.
-// While busy, a button shows a spinning circle and `label`, and can't be clicked again.
+// Shows a spinner (and `label`) in a button while it works, then puts back exactly what it held, so
+// icon buttons get their icon back.
 export function busy(btn, on, label) {
-  if (on) { btn.dataset.label = btn.textContent; btn.replaceChildren(spinner(), label || "Working…"); btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
-  else { btn.textContent = btn.dataset.label; btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  if (on) { btn.dataset.label = btn.textContent; btn._held = [...btn.childNodes]; btn.replaceChildren(spinner(), label || "Working…"); btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+  else { if (btn._held) btn.replaceChildren(...btn._held); else btn.textContent = btn.dataset.label; btn._held = null; btn.disabled = false; btn.removeAttribute("aria-busy"); }
 }
 export const loadingBox = (text) => el("div", { className: "empty" }, spinner(), " ", text);
 export const loadingRow = (cols, text) => el("tr", {}, el("td", { colSpan: cols, className: "empty" }, spinner(), " ", text));

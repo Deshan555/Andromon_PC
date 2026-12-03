@@ -438,18 +438,39 @@ nav button.active .nbadge { background: var(--nav-active); color: var(--nav-acti
 .lk-head { margin: 26px 4px 14px; }
 #lkGate { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--warn-soft); color: var(--warn-ink); }
 #lkGate .grow { flex: 1; min-width: 200px; }
-.lk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px; }
-.lk-grid > .card { margin: 0; min-width: 0; background: var(--lk, var(--mint)); --panel-2: var(--glass-strong); }
-#lkClipCard { --lk: var(--sky); }
-#lkRingCard { --lk: var(--peach); }
-#lkMediaHint { --lk: var(--cream); grid-column: 1 / -1; }
-.lk-grid h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
-.lk-grid p.sub { margin: 0 0 14px; font-size: 13px; color: var(--text); opacity: .75; }
+/* One row: Send to phone (wider), Clipboard, Find my phone. Titles, one short line and icon buttons; the details are tooltips. */
+.lk-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+.lk-grid > .card { margin: 0; min-width: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); --panel-2: var(--bg); }
+#lkMediaHint, .lk-grid > .lk-media { grid-column: 1 / -1; }
+#lkMediaHint { background: var(--lime-soft); box-shadow: none; }
+.lk-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+.lk-grid h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.lk-grid p.sub { margin: -6px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 .lk-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.lk-row input[type=text] { flex: 1; min-width: 140px; padding: 9px 16px; }
-.lk-row input[type=text]:focus { outline: none; box-shadow: 0 0 0 2px var(--ink); }
+.lk-card .lk-row { margin-top: auto; }
+/* icon buttons: round, the icon only; aria-label carries the words, title the longer tooltip */
+.btn.lk-ib { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; flex: none; }
+.btn.lk-ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.lk-ib[aria-busy="true"] { font-size: 0; }
+.btn.lk-ib .spin { width: 16px; height: 16px; }
+#lkRingBtn .i-stop { display: none; }
+#lkRingCard.ringing #lkRingBtn .i-ring { display: none; }
+#lkRingCard.ringing #lkRingBtn .i-stop { display: block; fill: currentColor; stroke: none; }
+/* the text box with Send inside it */
+.lk-field { display: flex; align-items: center; gap: 6px; margin-top: auto; padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow .15s; }
+.lk-field:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.lk-field input[type=text] { flex: 1; min-width: 0; padding: 6px 0; border: 0; background: none; box-shadow: none; font: inherit; font-size: 13px; color: var(--text); }
+.lk-field input[type=text]:focus { outline: none; box-shadow: none; }
+.lk-field .btn.lk-ib { width: 32px; height: 32px; }
+.lk-field .btn.lk-ib svg { width: 15px; height: 15px; }
+.lk-drop { display: none; margin: 0; padding: 8px; border-radius: 12px; border: 2px dashed var(--ink); text-align: center; font-size: 12.5px; font-weight: 500; }
 #lkSendCard.over { box-shadow: inset 0 0 0 2px var(--ink); }
-.lk-recent { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+#lkSendCard.over .lk-drop { display: block; }
+@media (max-width: 720px) { .lk-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .lk-grid > .lk-send { grid-column: 1 / -1; } }
+.lk-recent { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.lk-send .lk-recent > .sub { display: none; } /* the chips speak for themselves in the narrow card */
+.lk-send .lk-chip { flex: 0 1 auto; min-width: 0; }
+.lk-send .lk-chip.clear { flex: none; padding-inline: 4px; }
 .lk-recent:empty { display: none; }
 .lk-recent .sub { color: var(--text); opacity: .7; margin-right: 2px; }
 .lk-chip { border: 0; font: inherit; font-size: 12px; padding: 4px 11px; border-radius: 999px; background: var(--glass-strong); color: var(--text); cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -457,8 +478,10 @@ nav button.active .nbadge { background: var(--nav-active); color: var(--nav-acti
 .lk-chip.clear { background: none; text-decoration: underline; opacity: .7; }
 .lk-chip.clear:hover { background: none; color: var(--text); opacity: 1; }
 #lkRingCard.ringing { animation: lkring 1.2s ease-in-out infinite; }
-@keyframes lkring { 50% { box-shadow: 0 0 0 6px var(--coral); } }
-@media (prefers-reduced-motion: reduce) { #lkRingCard.ringing { animation: none; box-shadow: 0 0 0 4px var(--coral); } }
+@keyframes lkring { 50% { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 6px var(--lime); } }
+#lkRingCard.ringing #lkRingBtn { animation: lkbell .6s ease-in-out infinite; }
+@keyframes lkbell { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { #lkRingCard.ringing, #lkRingCard.ringing #lkRingBtn { animation: none; } #lkRingCard.ringing { box-shadow: 0 0 0 4px var(--lime); } }
 .lk-grid > .lk-media { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: var(--ink); color: var(--on-ink); }
 .lk-media .art { flex: none; width: 64px; height: 64px; border-radius: 18px; object-fit: cover; background: rgba(127,127,127,.3); display: grid; place-items: center; font-size: 26px; }
 .lk-media .info { flex: 1; min-width: 160px; }

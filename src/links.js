@@ -158,7 +158,7 @@ export function initLinks(base) {
     ringing = !!on;
     clearTimeout(ringTimer);
     const btn = $("lkRingBtn");
-    btn.textContent = ringing ? "Stop ringing" : "Ring my phone";
+    btn.setAttribute("aria-label", ringing ? "Stop ringing" : "Ring my phone"); // the icon follows #lkRingCard.ringing
     btn.classList.toggle("primary", ringing);
     $("lkRingCard").classList.toggle("ringing", ringing);
     // The phone stops by itself; this is only for when its "stopped" event got lost.
