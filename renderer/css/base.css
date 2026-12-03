@@ -1,0 +1,122 @@
+/* Colours, colour themes, the window frame and the sidebar (with its collapsed rail).
+   Part of the app's main styles, split out of index.html; the files load in order (see index.html). */
+/* Same look as the companion app on the phone: brand colours lime #E3F786, green #9CD237, ink
+   #292A2C and white; a light grey page, off-white cards, one lime-to-green hero card, dark pill
+   buttons and a dark nav whose open item sits on white. The old pastel names are kept for small
+   accents and map onto two lime tints. */
+@font-face { font-family: "Poppins"; font-weight: 300; font-style: normal; src: url(../fonts/poppins_light.ttf) format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 300; font-style: italic; src: url(../fonts/poppins_light_italic.ttf) format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 400; font-style: normal; src: url(../fonts/poppins_regular.ttf) format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 500; font-style: normal; src: url(../fonts/poppins_medium.ttf) format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 600 700; font-style: normal; src: url(../fonts/poppins_semibold.ttf) format("truetype"); }
+:root {
+  --bg: #e6e6e4; --surface: #f5f5f3; --text: #292a2c; --muted: #6c6d70; --faint: #a4a5a7; --border: #dcdcd9;
+  --ink: #292a2c; --on-ink: #ffffff; --glass: rgba(255,255,255,.65); --glass-strong: rgba(255,255,255,.9); --chip: rgba(0,0,0,.06);
+  --nav-bg: #292a2c; --nav-icon: #b9babc; --nav-active-bg: #ffffff; --nav-active: #292a2c;
+  --lime: #e3f786; --lime-soft: #eef6cf; --green: #9cd237; --brand: #e3f786;
+  --hero-grad: linear-gradient(135deg, #eaf9a8, #c6ec50 55%, #a3d63b);
+  --salmon: var(--lime-soft); --peach: var(--lime-soft); --lavender: var(--lime); --mint: var(--lime); --coral: var(--lime-soft); --yellow: var(--lime);
+  --pink: var(--lime-soft); --olive: var(--lime); --sky: var(--lime); --cream: var(--lime-soft); --magenta: #6fa51b;
+  --good: #5f8f12; --good-dot: #9cd237; --good-soft: var(--lime);
+  /* Older names used across the page */
+  --panel: var(--surface); --panel-2: var(--bg); --accent: var(--ink); --accent-ink: var(--on-ink); --accent-soft: var(--lime-soft);
+  --danger: #d9443f; --danger-soft: #fbe1df; --warn-soft: #fcedb8; --warn-ink: #6b5200;
+  --page: var(--bg); --card: var(--surface);
+  --font: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151617; --surface: #212224; --text: #f2f2f0; --muted: #a4a5a7; --faint: #66676a; --border: #2e2f32;
+    --ink: #f2f2f0; --on-ink: #151617; --glass: rgba(255,255,255,.07); --glass-strong: rgba(255,255,255,.12); --chip: rgba(255,255,255,.1);
+    --nav-bg: #26272a; --nav-icon: #a4a5a7; --nav-active-bg: #f2f2f0; --nav-active: #151617;
+    --lime: #3a4a18; --lime-soft: #2a3020; --green: #9cd237;
+    --hero-grad: linear-gradient(135deg, #55691f, #43561a 55%, #334414);
+    --magenta: #b7e356;
+    --good: #b7e356; --good-dot: #9cd237;
+    --danger: #f08a86; --danger-soft: #4a2f2d; --warn-soft: #52461c; --warn-ink: #f2cb5c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+    --bg: #151617; --surface: #212224; --text: #f2f2f0; --muted: #a4a5a7; --faint: #66676a; --border: #2e2f32;
+    --ink: #f2f2f0; --on-ink: #151617; --glass: rgba(255,255,255,.07); --glass-strong: rgba(255,255,255,.12); --chip: rgba(255,255,255,.1);
+    --nav-bg: #26272a; --nav-icon: #a4a5a7; --nav-active-bg: #f2f2f0; --nav-active: #151617;
+    --lime: #3a4a18; --lime-soft: #2a3020; --green: #9cd237;
+    --hero-grad: linear-gradient(135deg, #55691f, #43561a 55%, #334414);
+    --magenta: #b7e356;
+    --good: #b7e356; --good-dot: #9cd237;
+    --danger: #f08a86; --danger-soft: #4a2f2d; --warn-soft: #52461c; --warn-ink: #f2cb5c;
+    color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+/* ---------- themes: Settings > Colour theme sets data-accent; lime is the default above ---------- */
+:root[data-accent="ocean"] { --lime: #bfe0fb; --lime-soft: #e3f0fb; --green: #3d9be9; --brand: #bfe0fb; --hero-grad: linear-gradient(135deg, #d6ecff, #9fd0fb 55%, #6fb6f4); --magenta: #1f6fb8; --good-dot: #3d9be9; --good: #2f8f6e; }
+:root[data-accent="sunset"] { --lime: #ffd2b8; --lime-soft: #fde9dc; --green: #f5824a; --brand: #ffd2b8; --hero-grad: linear-gradient(135deg, #ffe3cf, #ffc19c 55%, #ff9f73); --magenta: #c4551f; --good-dot: #f5824a; --good: #2f8f6e; }
+:root[data-accent="violet"] { --lime: #dcd3fb; --lime-soft: #eeeafc; --green: #8b6ff0; --brand: #dcd3fb; --hero-grad: linear-gradient(135deg, #ebe4ff, #cfc2fb 55%, #b3a0f6); --magenta: #6548c9; --good-dot: #8b6ff0; --good: #2f8f6e; }
+:root[data-accent="graphite"] { --lime: #dcdcd8; --lime-soft: #ebebe8; --green: #6c6d70; --brand: #dcdcd8; --hero-grad: linear-gradient(135deg, #f2f2ee, #dededa 55%, #c9c9c4); --magenta: #4a4b4e; --good-dot: #6c6d70; --good: #2f8f6e; }
+@media (prefers-color-scheme: dark) { :root[data-accent="ocean"]:not([data-theme="light"]) { --lime: #1c3a55; --lime-soft: #1b2a38; --hero-grad: linear-gradient(135deg, #24507a, #1d4266 55%, #173452); --magenta: #8cc8fa; --good: #7fdcc0; } }
+:root[data-accent="ocean"][data-theme="dark"] { --lime: #1c3a55; --lime-soft: #1b2a38; --hero-grad: linear-gradient(135deg, #24507a, #1d4266 55%, #173452); --magenta: #8cc8fa; --good: #7fdcc0; }
+@media (prefers-color-scheme: dark) { :root[data-accent="sunset"]:not([data-theme="light"]) { --lime: #55301c; --lime-soft: #38251b; --hero-grad: linear-gradient(135deg, #7a4526, #66391f 55%, #522d18); --magenta: #ffb38c; --good: #7fdcc0; } }
+:root[data-accent="sunset"][data-theme="dark"] { --lime: #55301c; --lime-soft: #38251b; --hero-grad: linear-gradient(135deg, #7a4526, #66391f 55%, #522d18); --magenta: #ffb38c; --good: #7fdcc0; }
+@media (prefers-color-scheme: dark) { :root[data-accent="violet"]:not([data-theme="light"]) { --lime: #382f5e; --lime-soft: #2a2640; --hero-grad: linear-gradient(135deg, #4d4080, #40356b 55%, #332a57); --magenta: #c3b3fb; --good: #7fdcc0; } }
+:root[data-accent="violet"][data-theme="dark"] { --lime: #382f5e; --lime-soft: #2a2640; --hero-grad: linear-gradient(135deg, #4d4080, #40356b 55%, #332a57); --magenta: #c3b3fb; --good: #7fdcc0; }
+@media (prefers-color-scheme: dark) { :root[data-accent="graphite"]:not([data-theme="light"]) { --lime: #3a3b3e; --lime-soft: #2b2c2f; --hero-grad: linear-gradient(135deg, #4a4b4f, #3e3f43 55%, #333438); --magenta: #d0d1d3; --good: #7fdcc0; } }
+:root[data-accent="graphite"][data-theme="dark"] { --lime: #3a3b3e; --lime-soft: #2b2c2f; --hero-grad: linear-gradient(135deg, #4a4b4f, #3e3f43 55%, #333438); --magenta: #d0d1d3; --good: #7fdcc0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; }
+b, strong, th { font-weight: 500; }
+::selection { background: var(--lavender); }
+
+/* ---------- frame: black nav docked to the left edge + colour-blocked page ---------- */
+.app { display: grid; grid-template-columns: 236px 1fr; gap: 12px; padding: 12px; min-height: 100vh; }
+aside { background: var(--nav-bg); color: #fff; border-radius: 28px; padding: 20px 12px 16px; display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: 12px; height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: none; }
+/* The sidebar is pinned to the window's left edge: it never moves when the page scrolls, down or sideways.
+   Its grid column stays as the spacer, so the page keeps to column 2. */
+@media (min-width: 761px) {
+  .app { padding-left: 0; }
+  .app > aside { position: fixed; left: 0; top: 0; bottom: 0; width: 236px; height: auto; border-radius: 0 20px 20px 0; z-index: 5; }
+  .app > main { grid-column: 2; }
+}
+nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 8px 14px; font-size: 12.5px; border-radius: 12px; cursor: pointer; color: var(--nav-icon); flex: none; transition: background .15s, color .15s; }
+/* Icons are Lucide (lucide.dev, ISC): outlines drawn with a 2px round stroke. */
+nav button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+nav button:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,.08); }
+nav button.active, nav button.active:hover { background: var(--nav-active-bg); color: var(--nav-active); font-weight: 500; }
+nav button:disabled { opacity: .4; cursor: not-allowed; }
+/* Tools are grouped; a group folds when its heading is clicked. */
+.ngroup { display: flex; flex-direction: column; gap: 2px; }
+.nitems { display: flex; flex-direction: column; gap: 2px; }
+.ngroup.closed .nitems { display: none; }
+/* Group headings use the same text size as the tools under them; weight and colour set them apart. */
+nav button.nhead { justify-content: space-between; padding: 10px 14px 4px; border-radius: 12px; font-size: inherit; font-weight: 500; color: var(--nav-icon); }
+nav button.nhead:hover { background: none; color: #fff; }
+.nhead::after { content: ""; width: 6px; height: 6px; margin-right: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; flex: none; }
+.ngroup.closed .nhead::after { transform: rotate(-45deg); }
+/* A section still in beta (Developer): a small pill after its name */
+.beta-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--brand); color: var(--nav-bg); font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; line-height: 1.5; vertical-align: 1px; }
+.ngroup.closed:has(button.active) .nhead { color: #fff; }
+.ngroup.closed:has(.nbadge:not([hidden])) .nhead span::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--magenta); }
+/* Settings and the collapse button sit at the bottom of the tool list. */
+nav .nav-end { margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 2px; flex: none; position: sticky; bottom: 0; background: var(--nav-bg); z-index: 1; }
+/* ---------- collapsed sidebar: a rail of icons (Settings, the Collapse button, or Ctrl/⌘+B) ---------- */
+@media (min-width: 761px) {
+  .app.rail { grid-template-columns: 64px 1fr; }
+  .app.rail aside { padding: 16px 8px 12px; }
+  .app.rail > aside { width: 64px; }
+  .app.rail nav button { justify-content: center; padding: 7px 0; position: relative; }
+  .app.rail nav button > span { display: none; }
+  .app.rail nav button .nbadge { position: absolute; top: 2px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; margin: 0; }
+  .app.rail nav button.nhead { height: 1px; padding: 0; margin: 7px 10px; background: rgba(255,255,255,.14); pointer-events: none; border-radius: 0; }
+  .app.rail .nhead::after, .app.rail .ngroup.closed:has(.nbadge:not([hidden])) .nhead span::after { display: none; }
+  .app.rail .ngroup.closed .nitems { display: flex; }
+  .app.rail .side-foot { display: none; }
+}
+@media (max-width: 760px) { #railBtn { display: none; } nav .nav-end { display: contents; } }
