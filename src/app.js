@@ -3389,6 +3389,7 @@ backup = initBackup({
   contactsChanged: () => { contactsCache = null; },
   installApk: (parts, label, pkgName, progress) => runInstall({ pkg: { info: { label, package: pkgName }, obb: [] }, pick: { chosen: parts } }, progress),
 });
+try { if (localStorage.getItem("andromon.debug")) window.ddBackup = backup._debug; } catch {}
 
 // The header stays in place while a page scrolls; its height tells sticky parts of a page where to stop.
 new ResizeObserver(([e]) => document.querySelector(".app").style.setProperty("--head-h", `${Math.round(e.target.offsetHeight)}px`)).observe(document.querySelector("header.top"));
