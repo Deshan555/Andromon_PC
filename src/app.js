@@ -53,6 +53,7 @@ import { initMcp } from "./mcp.js";
 import { ai } from "./ai.js";
 import { initRepair } from "./repair.js";
 import { initFeedback } from "./feedback.js";
+import { versionLabel } from "./version.js";
 import pkg from "../package.json";
 import { loadShortcuts, comboOf, usableCombo, comboLabel } from "./shortcuts.js";
 import { toCsv, toVcard, parseVcf, buildSmsXml, parseSmsXml, buildCallsCsv, parseCallsFile, threadPeople, mmsPeople, attachmentName, base64ToBytes, makeContactMatcher } from "./pdata.js";
@@ -5104,7 +5105,6 @@ const privacyBlur = initPrivacyBlur({ toast }); // Settings › Accessibility �
 async function feedbackDetails() {
   const api = globalThis.andromon;
   const [upd, info, pc] = await Promise.all([api?.updates?.status(), api?.app?.info(), api?.app?.computer?.()].map((p) => Promise.resolve(p).catch(() => null)));
-  const build = upd?.current?.build;
   const browser = navigator.userAgent.match(/(Edg|Chrome)\/(\d+)/);
   const computer = pc
     ? `${pc.os} ${pc.osVersion || ""}`.trim() + (pc.arch ? ` (${pc.arch})` : "") + (info?.versions?.electron ? ` · Electron ${info.versions.electron}` : "")
@@ -5116,7 +5116,7 @@ async function feedbackDetails() {
     phone = `${maker} ${model}`.trim() + `, Android ${release || "?"} (API ${sdk || "?"})`;
     companion = companionInfo ? `${companionInfo.versionName || "?"} (${companionInfo.version})` : "not running";
   }
-  return [["Andromon", `${pkg.version}${build ? ` (build ${build})` : ""}`], ["Computer", computer], ["Phone", phone], ["Companion", companion]];
+  return [["Andromon", versionLabel(upd?.current, pkg.version)], ["Computer", computer], ["Phone", phone], ["Companion", companion]];
 }
 const feedback = initFeedback({ el, toast, details: feedbackDetails }); // opened from Settings › Feedback and Search
 

@@ -2,6 +2,8 @@ node_modules/
 dist/
 renderer/app.js
 renderer/app.js.map
+# Written before every build by scripts/stamp.js (which commit the build was made from)
+build-stamp.json
 .DS_Store
 # Installers made by build/release.py (build/ also holds tracked build resources)
 build/*.dmg

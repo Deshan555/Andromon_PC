@@ -18,7 +18,7 @@ This page explains every script that turns the Andromon source into installers, 
 
 | Script | Run with | What it does |
 |---|---|---|
-| `npm run build:renderer` | npm | Bundles `src/app.js` into `renderer/app.js` with esbuild. Every other build starts with this. |
+| `npm run build:renderer` | npm | Stamps the build (`scripts/stamp.js` writes `build-stamp.json`: git commit, whether there were uncommitted changes, date), then bundles `src/app.js` into `renderer/app.js` with esbuild. Every other build starts with this, so every build, development ones included, says in Settings › About and in bug reports which code it runs. |
 | `npm run dist:mac` / `dist:win` / `dist:linux` | npm | Bundles the page, then runs electron-builder for one system. Installers land in `dist/`. |
 | `build/release.py` | `python3` | Asks what to build, pulls the newest code, does the same build, then collects the installers, signs them and checks them. |
 | `scripts/release-manifest.js` | `node` (the release workflows) | Writes `latest.json`, `CHANGELOG.md` and the release notes after a build on GitHub. |

@@ -53,9 +53,17 @@ function pickInstaller(files, { platform, arch, appImage }) {
 }
 
 function setupUpdater(handle, { readSettings, writeSettings, getWindow }) {
-  let info = { build: 0, commit: "", date: "" };
-  try { info = { ...info, ...JSON.parse(fs.readFileSync(path.join(__dirname, "build-info.json"), "utf8")) }; } catch {}
-  const current = { version: app.getVersion(), build: Number(info.build) || 0, commit: String(info.commit || "") };
+  // build-info.json: stamped by build/release.py for a release (its build number, commit, date).
+  // build-stamp.json: stamped before every build by scripts/stamp.js (commit, local changes, date), so a
+  // development build still says which code it runs.
+  const readJson = (name) => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, name), "utf8")) || {}; } catch { return {}; } };
+  const info = { build: 0, commit: "", date: "", ...readJson("build-info.json") };
+  const stamp = readJson("build-stamp.json");
+  const current = {
+    version: app.getVersion(), build: Number(info.build) || 0,
+    commit: String(info.commit || stamp.commit || ""), dirty: !info.commit && !!stamp.dirty,
+    date: String(info.date || stamp.date || ""),
+  };
   const here = { platform: process.platform, arch: process.arch, appImage: !!process.env.APPIMAGE };
   const emit = (ev) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send("upd:event", ev); };
 

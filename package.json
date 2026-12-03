@@ -7,7 +7,7 @@
   "main": "main.js",
   "private": true,
   "scripts": {
-    "build:renderer": "esbuild src/app.js --bundle --format=esm --target=chrome120 --minify --sourcemap --outfile=renderer/app.js",
+    "build:renderer": "node scripts/stamp.js && esbuild src/app.js --bundle --format=esm --target=chrome120 --minify --sourcemap --outfile=renderer/app.js",
     "start": "npm run build:renderer && electron .",
     "web": "npm run build:renderer && python3 -m http.server 8000 --bind 127.0.0.1 --directory renderer",
     "build:web": "npm run build:renderer && node scripts/build-web.js",
@@ -51,6 +51,7 @@
       "appsettings.js",
       "updater.js",
       "build-info.json",
+      "build-stamp.json",
       "requirements.js",
       "recovery.js",
       "mcp.js",

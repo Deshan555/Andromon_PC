@@ -5,6 +5,7 @@
 // Other pages open a category directly with show("settings/<page id>") (see show() in app.js).
 
 import pkg from "../package.json";
+import { versionLabel } from "./version.js";
 import { shortcutEditor } from "./shortcuts.js";
 import { setIconButtons } from "./iconbuttons.js";
 import { ai } from "./ai.js";
@@ -449,7 +450,7 @@ export function initSettings(ctx) {
   let updNote = ""; // what the last "Check now" found, until the page is left
   function updateRows() {
     const u = data.upd, last = u?.last;
-    const mine = u ? `Version ${u.current.version}${u.current.build ? ` (build ${u.current.build})` : ""}` : `Version ${pkg.version}`;
+    const mine = `Version ${versionLabel(u?.current, pkg.version)}`;
     const live = el("div", { className: "set-dl" }); live.dataset.dl = "up";
     const text = [el("b", { textContent: last?.available ? `Andromon ${last.version} is available` : "Updates" })];
     const buttons = [];
@@ -491,7 +492,7 @@ export function initSettings(ctx) {
     const a = (text, href) => el("a", { textContent: text, href, target: "_blank", rel: "noreferrer" });
     return [
       card("Andromon",
-        row("Version", `${pkg.version}${data.upd?.current.build ? ` (build ${data.upd.current.build})` : ""} · bundles companion app version ${ctx.companionVersion}` + (data.info ? ` · Electron ${data.info.versions.electron}` : ""), ""),
+        row("Version", `${versionLabel(data.upd?.current, pkg.version)} · bundles companion app version ${ctx.companionVersion}` + (data.info ? ` · Electron ${data.info.versions.electron}` : ""), ""),
         ...(api.updates ? updateRows() : [])),
       card("Source code and credits",
         row("Source code", "", el("div", { className: "set-links" }, a("PC app", "https://github.com/Deshan555/Andromon_PC"), a("Android companion", "https://github.com/Deshan555/Andromon-android"))),
