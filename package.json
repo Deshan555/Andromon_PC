@@ -77,7 +77,7 @@
       "extendInfo": {
         "NSUserNotificationAlertStyle": "alert"
       },
-      "icon": "build/icon.png"
+      "icon": "build/icon-mac.png"
     },
     "win": {
       "target": [
