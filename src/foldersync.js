@@ -13,17 +13,21 @@
 // and says so instead.
 
 import { createProgress } from "./progress.js";
+import { icon } from "./fileicons.js";
+import { iconButtons } from "./iconbtn.js";
 
 const PAIRS_KEY = "andromon.syncPairs";
 const SKIP = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\.ddpart|\.thumbnails)(\/|$)|\.ddpart$/i;
 const BAD_ON_PC = /[\u0000-\u001f<>:"|?*\\]|[. ]$/; // names Windows (and so this folder's checks) can't take
-const MODES = [["toPhone", "Computer → phone"], ["toComputer", "Phone → computer"], ["both", "Both ways"]];
+const MODES = [["toPhone", "Computer → phone", "arrow-right"], ["toComputer", "Phone → computer", "arrow-left"], ["both", "Both ways", "arrow-left-right"]];
+const MODE_SUB = { toPhone: "This computer's folder is copied to the phone", toComputer: "The phone's folder is copied to this computer", both: "Changes on either side are copied; the newer copy wins" };
 const CHUNK = 4 * 1024 * 1024;
 
 export function initFolderSync(ctx) {
   const { $, el, sh, shQuote, withSync, getSerial, fmtSize, toast, showError, armedClick, makeSwitch, fmtDate } = ctx;
   const bfs = globalThis.andromon?.backupFs;
   const root = $("syncRoot");
+  const { iconBtn, group } = iconButtons({ el, onError: showError });
   const running = new Map(); // pair id -> { cancelled }
   const bars = new Map();    // pair id -> its progress bar while it runs
 
@@ -170,42 +174,61 @@ export function initFolderSync(ctx) {
     : `${fmtDate(l.at, true)} · ${l.copied ? `${l.copied} copied (${fmtSize(l.bytes)})` : "nothing to copy"}${l.removed ? ` · ${l.removed} removed` : ""}${l.skipped ? ` · ${l.skipped} skipped (names this computer can't use)` : ""}`;
   function update(id, patch) { savePairs(loadPairs().map((p) => (p.id === id ? { ...p, ...patch } : p))); }
 
+  // An icon button that is on or off (aria-pressed), with what it does in its popover.
+  const toggle = (name, title, on, set) => {
+    const b = iconBtn(name, `${title}: ${on ? "on" : "off"}`, async () => { await set(!on); draw(); });
+    b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", String(!!on));
+    return b;
+  };
+
   async function draw() {
     if (!bfs) { root.replaceChildren(el("div", { className: "card" }, el("h2", { textContent: "Folder sync" }), el("p", { className: "muted", textContent: "Folder sync needs the Andromon desktop app (it writes to a folder on this computer)." }))); return; }
     const pairs = loadPairs();
     const cards = await Promise.all(pairs.map(async (p) => {
       const where = await bfs.get(kindOf(p)).catch(() => null);
       const job = running.get(p.id);
-      const pcBtn = el("button", { className: "btn sm", type: "button", textContent: where ? where.name : "Choose…", title: where?.path || "" });
-      pcBtn.onclick = async () => { try { await bfs.choose(kindOf(p)); draw(); } catch (e) { showError(e); } };
+      // This computer's end: the folder's name, its path below, and a button to choose it.
+      const pcEnd = el("div", { className: "fs-end" },
+        el("span", { className: "fs-end-ic" }, icon("monitor")),
+        el("div", { className: "fs-end-t" },
+          el("span", { className: "fs-end-k", textContent: "This computer" }),
+          el("b", { textContent: where ? where.name : "No folder chosen", title: where?.path || "" }),
+          where && !where.exists ? el("span", { className: "fs-gone", textContent: "This folder is gone. Choose it again." }) : el("span", { className: "sub fs-sub", textContent: where?.path || "Choose the folder to sync" })),
+        group(iconBtn(where ? "folder-open" : "folder-plus", where ? "Change the folder on this computer" : "Choose the folder on this computer", async () => { await bfs.choose(kindOf(p)); draw(); })));
+      // The phone's end: its folder path, typed in.
       const phoneIn = el("input", { type: "text", value: p.phoneDir, className: "fs-path", ariaLabel: "Folder on the phone", spellcheck: false });
       phoneIn.onchange = () => { const v = phoneIn.value.trim().replace(/\/+$/, ""); if (v.startsWith("/")) update(p.id, { phoneDir: v }); else { phoneIn.value = p.phoneDir; toast("A phone folder starts with /, like /sdcard/Documents"); } };
-      const mode = el("select", {}, ...MODES.map(([v, t]) => el("option", { value: v, textContent: t }))); mode.value = p.mode;
-      mode.onchange = () => { update(p.id, { mode: mode.value }); draw(); };
-      const rows = [
-        el("div", { className: "fs-ends" },
-          el("div", {}, el("div", { className: "muted small", textContent: "On this computer" }), pcBtn, where && !where.exists ? el("div", { className: "small", style: "color:var(--danger)", textContent: "This folder is gone. Choose it again." }) : ""),
-          el("div", { className: "fs-dir" }, mode),
-          el("div", {}, el("div", { className: "muted small", textContent: "On the phone" }), phoneIn)),
-      ];
-      if (p.mode !== "both") rows.push(el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Remove what was removed" }),
-        el("div", { className: "sub", textContent: p.mode === "toPhone" ? "Files that aren't on this computer are removed from the phone folder" : "Files that aren't on the phone go to this computer's Trash" })),
-        makeSwitch(!!p.mirror, (on) => { update(p.id, { mirror: on }); return on; })));
-      rows.push(el("div", { className: "set-row" }, el("div", { className: "set-text" }, el("b", { textContent: "Sync when the phone connects" }),
-        el("div", { className: "sub", textContent: "Runs by itself each time this phone connects" })), makeSwitch(!!p.auto, (on) => { update(p.id, { auto: on }); return on; })));
-      const status = el("div", { className: "muted small", textContent: summary(p.last) });
-      const go = el("button", { className: "btn sm primary", type: "button", textContent: job ? "Stop" : "Sync now" });
+      const phoneEnd = el("div", { className: "fs-end" },
+        el("span", { className: "fs-end-ic" }, icon("smartphone")),
+        el("div", { className: "fs-end-t" }, el("span", { className: "fs-end-k", textContent: "Phone" }), phoneIn));
+      // Which way: three arrows in one pill.
+      const dir = group(...MODES.map(([v, t, ic]) => {
+        const b = iconBtn(ic, `${t}: ${MODE_SUB[v]}`, () => { if (p.mode !== v) { update(p.id, { mode: v }); draw(); } });
+        b.classList.toggle("on", p.mode === v); b.setAttribute("aria-pressed", String(p.mode === v));
+        b.disabled = !!job;
+        return b;
+      }));
+      const status = job && bars.get(p.id) ? bars.get(p.id).node
+        : el("div", { className: "fs-status" + (p.last?.error ? " bad" : p.last ? " ok" : "") }, icon(p.last?.error ? "triangle-alert" : p.last ? "check" : "circle"), el("span", { textContent: summary(p.last) }));
+      const go = el("button", { className: "btn sm primary fs-go", type: "button" }, icon(job ? "square" : "refresh-cw"), el("span", { textContent: job ? "Stop" : "Sync now" }));
       go.onclick = () => {
         if (running.get(p.id)) { running.get(p.id).cancelled = true; go.disabled = true; return; }
         if (!where?.exists) return toast("Choose the folder on this computer first");
         run(loadPairs().find((x) => x.id === p.id));
       };
-      const remove = el("button", { className: "btn sm danger", type: "button", textContent: "Remove pair", disabled: !!job });
+      const remove = iconBtn("trash-2", "Remove this pair: stop syncing these folders. No files are deleted", null);
+      remove.classList.add("danger"); remove.disabled = !!job;
       armedClick(remove, async () => { savePairs(loadPairs().filter((x) => x.id !== p.id)); await bfs.forget(kindOf(p)).catch(() => {}); draw(); },
         { title: "Remove this folder pair?", body: "Andromon stops syncing these two folders. No files are deleted, on this computer or on the phone.", confirm: "Remove pair" });
-      return el("div", { className: "card fs-pair" }, ...rows, el("div", { className: "toolbar", style: "margin-top:12px;align-items:center" }, go, remove, job && bars.get(p.id) ? bars.get(p.id).node : status));
+      const opts = group(
+        toggle("zap", "Sync when the phone connects", !!p.auto, (on) => update(p.id, { auto: on })),
+        p.mode !== "both" ? toggle("eraser", p.mode === "toPhone" ? "Remove what was removed: files that aren't on this computer are removed from the phone folder" : "Remove what was removed: files that aren't on the phone go to this computer's Trash", !!p.mirror, (on) => update(p.id, { mirror: on })) : null,
+        remove);
+      return el("div", { className: "card fs-pair" + (job ? " busy" : "") },
+        el("div", { className: "fs-bridge" }, pcEnd, el("div", { className: "fs-dir" }, dir, el("span", { className: "fs-dir-t", textContent: MODES.find(([v]) => v === p.mode)?.[1] || "" })), phoneEnd),
+        el("div", { className: "fs-foot" }, status, el("span", { className: "pd-grow" }), opts, go));
     }));
-    const add = el("button", { className: "btn primary", type: "button", textContent: "Add a folder pair…" });
+    const add = el("button", { className: "btn primary", type: "button" }, icon("plus"), el("span", { textContent: "Add a folder pair" }));
     add.onclick = async () => {
       const id = Math.random().toString(36).slice(2, 10);
       const picked = await bfs.choose(`sync:${id}`).catch((e) => { showError(e); return null; });
@@ -214,11 +237,14 @@ export function initFolderSync(ctx) {
       toast(`Now set the phone folder; it is /sdcard/${picked.name} for a start`);
       draw();
     };
+    const n = pairs.length;
     root.replaceChildren(
-      el("div", { className: "card" }, el("h2", { textContent: "Folder sync" }),
-        el("p", { className: "muted", style: "margin-top:0", textContent: "Keep a folder on this computer and one on the phone the same: one way, or both ways (the newer copy wins). Files replaced or removed here go to this computer's Trash; on the phone they are gone." }),
+      el("div", { className: "fs-top" },
+        el("div", { className: "fs-top-t" },
+          el("span", { className: "fs-count", textContent: n ? `${n} folder pair${n === 1 ? "" : "s"}` : "No folder pairs yet" }),
+          iconBtn("info", "How it works: one way, or both ways (the newer copy wins). Files replaced or removed on this computer go to its Trash; on the phone they are gone. A sync that would remove more than half of a folder stops and asks you to check", null, { cls: "fx-ib" })),
         add),
-      ...cards);
+      ...(n ? cards : [el("div", { className: "card" }, el("div", { className: "empty", textContent: "Keep a folder on this computer and one on the phone the same. Add a folder pair to start." }))]));
   }
 
   return {
