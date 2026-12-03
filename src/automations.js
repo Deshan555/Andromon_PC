@@ -7,10 +7,11 @@
 // connected and a rule needs it, battery, storage, Wi‑Fi and the app list are read once a minute.
 // A level rule fires when the level crosses its mark, then waits until the level has moved back a
 // little before it can fire again. A time rule is checked every 20 seconds and runs once that day.
-// The page has three tabs: Rules, Ideas and Activity. Row actions are icon buttons (./iconbtn.js).
+// The page has four tabs: Rules, Diagram (the rules drawn as a flow), Ideas and Activity. Row actions are icon buttons (./iconbtn.js).
 
 import { confirmDialog } from "./confirm.js";
-import { iconButtons, pageTabs } from "./iconbtn.js";
+import { iconButtons, pageTabs, tipFor } from "./iconbtn.js";
+import { icon } from "./fileicons.js";
 
 const KEY = "andromon.automations";
 const LOG_KEY = "andromon.automationsLog";
@@ -144,7 +145,7 @@ export function initAutomations(ctx) {
     String({ app: f?.pkg ? appName(f.pkg) : "", title: f?.title || "", text: f?.text || "", network: f?.ssid || "", level: f?.level ?? "" }[k]));
 
   // Rules | Ideas | Activity: one at a time; the one used last is remembered.
-  const tabs = pageTabs({ el, key: TAB_KEY, tabs: [["rules", "Rules"], ["ideas", "Ideas"], ["activity", "Activity"]], onPick: () => render() });
+  const tabs = pageTabs({ el, key: TAB_KEY, tabs: [["rules", "Rules"], ["diagram", "Diagram"], ["ideas", "Ideas"], ["activity", "Activity"]], onPick: () => render() });
 
   // ---------- the activity list ----------
   let log = lsGet(LOG_KEY, []);
@@ -533,6 +534,80 @@ export function initAutomations(ctx) {
       })));
   }
 
+  // ---------- Diagram: the rules as a flow. One node per trigger on the left; each rule that starts
+  // from it is a branch of action nodes to the right, joined by arrows. A click on a branch edits it. ----------
+  const TRIG_ICON = { connect: "plug", disconnect: "unplug", batteryFull: "battery-full", batteryLow: "battery-low", storageLow: "hard-drive",
+    schedule: "alarm-clock", notification: "bell", appInstalled: "package", wifi: "wifi" };
+  const ACT_ICON = { notify: "bell", alert: "volume-2", copyPhotos: "images", backup: "archive", syncFolders: "refresh-cw", dnd: "bell-off",
+    openApp: "smartphone", permCheck: "lock", ramManager: "zap", shell: "file-terminal" };
+  let wireWatch = null;
+  function diagram() {
+    wireWatch?.disconnect(); wireWatch = null;
+    if (!rules.length) {
+      const toIdeas = btn("Browse ideas"); toIdeas.onclick = () => { tabs.set("ideas"); render(); };
+      return el("div", { className: "card empty" }, el("div", { textContent: "No rules to draw yet. Add one on the Rules tab, or start with an idea." }), el("div", { style: "margin-top:12px" }, toIdeas));
+    }
+    // Rules with the same trigger (and the same settings) share one trigger node.
+    const groups = new Map();
+    for (const r of rules) { const k = JSON.stringify(r.trigger); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    const lanes = [...groups.values()].map((rs) => {
+      const t = rs[0].trigger;
+      const allOff = rs.every((r) => !r.on);
+      const trig = el("div", { className: "ad-trig" + (allOff ? " off" : "") },
+        el("span", { className: "ad-ic" }, icon(TRIG_ICON[t.type] || "zap")),
+        el("span", { className: "ad-t" }, el("span", { className: "ad-k", textContent: "When" }), el("b", { textContent: whenText(t).replace(/^When /, "").replace(/^./, (c) => c.toUpperCase()) })));
+      const branches = rs.map((r) => {
+        const nodes = r.actions.length ? r.actions.map((a) => el("span", { className: "ad-node" },
+          el("span", { className: "ad-ic" }, icon(ACT_ICON[a.type] || "zap")),
+          el("span", { className: "ad-t", textContent: actionText(a) }),
+          ACTIONS[a.type].phone ? el("span", { className: "ad-badge", title: "Needs the phone" }, icon("smartphone")) : ""))
+          : [el("span", { className: "ad-node empty", textContent: "No actions yet" })];
+        const b = el("button", { type: "button", className: "ad-branch" + (r.on ? "" : " off") + (busyRules.has(r.id) ? " running" : "") },
+          ...nodes, r.on ? "" : el("span", { className: "ad-offtag", textContent: "Off" }));
+        tipFor(b, `Edit this rule: ${r.on ? "on" : "switched off"}${busyRules.has(r.id) ? ", running now" : ""}`);
+        b.onclick = () => { editing = { rule: structuredClone(r), isNew: false }; tabs.set("rules"); render(); };
+        return b;
+      });
+      const wires = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      wires.setAttribute("class", "ad-wires"); wires.setAttribute("aria-hidden", "true");
+      return el("div", { className: "ad-lane" }, trig, wires, el("div", { className: "ad-branches" }, ...branches));
+    });
+    const on = rules.filter((r) => r.on).length;
+    const legend = el("div", { className: "ad-legend" },
+      el("span", { className: "ad-sum", textContent: `${rules.length} rule${rules.length === 1 ? "" : "s"} · ${on} on · ${groups.size} trigger${groups.size === 1 ? "" : "s"}` }),
+      el("span", { className: "pd-grow" }),
+      el("span", { className: "ad-key trig" }, el("i"), "When"),
+      el("span", { className: "ad-key act" }, el("i"), "Then"),
+      el("span", { className: "ad-key phone" }, icon("smartphone"), "Needs the phone"),
+      el("span", { className: "ad-key off" }, el("i"), "Off"));
+    const board = el("div", { className: "card ad-board" }, legend, ...lanes);
+    // The curves from a trigger to its rules depend on where the boxes ended up: drawn after layout, and again on resize.
+    const draw = () => { for (const lane of board.querySelectorAll(".ad-lane")) drawWires(lane); };
+    wireWatch = new ResizeObserver(draw);
+    wireWatch.observe(board);
+    requestAnimationFrame(draw);
+    return board;
+  }
+  function drawWires(lane) {
+    const svg = lane.querySelector(".ad-wires"), trig = lane.querySelector(".ad-trig");
+    if (!svg || !trig) return;
+    const NS = "http://www.w3.org/2000/svg", z = document.documentElement.currentCSSZoom || 1;
+    const box = lane.getBoundingClientRect(), t = trig.getBoundingClientRect();
+    svg.setAttribute("width", String(box.width / z)); svg.setAttribute("height", String(box.height / z));
+    const x0 = (t.right - box.left) / z, y0 = (t.top + t.height / 2 - box.top) / z;
+    const paths = [...lane.querySelectorAll(".ad-branch")].map((b) => {
+      const first = b.firstElementChild.getBoundingClientRect();
+      const x1 = (first.left - box.left) / z - 2, y1 = (first.top + first.height / 2 - box.top) / z, mid = (x0 + x1) / 2;
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", `M${x0},${y0} C${mid},${y0} ${mid},${y1} ${x1},${y1}`);
+      p.setAttribute("class", b.classList.contains("off") ? "off" : b.classList.contains("running") ? "running" : "");
+      return p;
+    });
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", String(x0)); dot.setAttribute("cy", String(y0)); dot.setAttribute("r", "4");
+    svg.replaceChildren(...paths, dot);
+  }
+
   const logBox = el("div");
   function renderLog() {
     tabs.label("activity", log.length ? `Activity (${Math.min(log.length, 99)})` : "Activity");
@@ -549,9 +624,15 @@ export function initAutomations(ctx) {
     if (!root) return;
     const tab = editing ? "rules" : tabs.get();
     if (tab !== tabs.get()) tabs.set(tab);
+    if (tab !== "diagram") { wireWatch?.disconnect(); wireWatch = null; }
     tabs.label("rules", rules.length ? `Rules (${rules.length})` : "Rules");
     let body;
     if (tab === "ideas") body = [ideas()];
+    else if (tab === "diagram") {
+      const add = btn("New rule", "primary");
+      add.onclick = () => { editing = newRule(); tabs.set("rules"); render(); root.querySelector(".au-editor select")?.focus(); };
+      body = [el("div", { className: "toolbar au-bar" }, add, el("span", { className: "muted", textContent: "Each rule flows from its trigger to its actions. Click a rule to edit it." })), diagram()];
+    }
     else if (tab === "activity") {
       const clear = iconBtn("trash-2", "Clear the activity list", () => { log = []; lsSet(LOG_KEY, log); renderLog(); render(); }, { disabled: !log.length });
       body = [el("div", { className: "card" }, el("div", { className: "au-head" }, el("h2", { textContent: "Recent activity" }), group(clear)), logBox)];
