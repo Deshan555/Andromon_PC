@@ -398,11 +398,11 @@
           <label class="fx-search nt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" id="ntSearch" class="fx-search-in" placeholder="Search notifications…" aria-label="Search notifications"></label>
           <div class="seg" id="ntKind" role="radiogroup" aria-label="Show"><button type="button" data-k="" class="on">All</button><button type="button" data-k="chat">Conversations</button><button type="button" data-k="other">Other</button></div>
           <span class="nt-gap"></span>
+          <span class="nt-count muted small" id="ntCount"></span>
           <div class="fx-group" role="group" aria-label="Notification tools" id="ntTools"></div>
-          <button class="btn sm danger" id="ntClear" type="button">Clear all</button>
+          <button class="fx-ib danger nt-clear" id="ntClear" type="button" aria-label="Clear all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="m9 11 6 6"/><path d="m15 11-6 6"/></svg></button>
         </div>
         <div class="nt-apps" id="ntApps" role="radiogroup" aria-label="App"></div>
-        <div class="nt-sum muted small" id="ntSum"></div>
       </div>
       <div id="ntList"></div>
     </section>

@@ -2709,6 +2709,9 @@ function renderNotifCard() {
   else if (!st) text = "Starting…";
   else if (!st.access) text = "The phone hasn't given Andromon Companion “Notification access” yet.";
   else text = "On. New notifications pop up here; reply, use their buttons or dismiss them on the phone.";
+  // Working as it should: nothing to say (Settings is the sliders button in the list's tools).
+  card.hidden = !!(notifs.on && adb && st?.access && !["missing", "outdated", "paused"].includes(callAlerts.state));
+  if (card.hidden) return card.replaceChildren();
   const main = el("div", { className: "ctl" }, el("div", {}, el("div", {}, el("b", { textContent: "Phone notifications on this computer" })), el("div", { className: "sub", textContent: text })),
     settingsLink("notifications"));
   const rows = [main];
@@ -2871,8 +2874,8 @@ function renderNotifs() {
   $("ntApps").hidden = apps.length < 2;
   const shown = all.filter((n) => (!ntView.app || n.pkg === ntView.app) && (!ntView.kind || (ntView.kind === "chat") === isChat(n)) &&
     (!q || [n.app, n.title, n.text, ...(n.lines || []), ...(n.messages || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)));
-  const muted = apps.filter(([p]) => notifs.muted.has(p)).length;
-  $("ntSum").textContent = !all.length ? "" : [`${nThings(shown.length, "notification")}${shown.length !== all.length ? ` of ${all.length}` : ""}`, `from ${nThings(new Set(shown.map((n) => n.pkg)).size, "app")}`, muted ? `${muted} muted` : "", notifs.popups ? "" : "pop-ups off"].filter(Boolean).join(" · ");
+  $("ntCount").textContent = !all.length ? "" : shown.length !== all.length ? `${shown.length} of ${all.length}` : nThings(all.length, "notification");
+  $("ntClear").disabled = !all.some((n) => n.clearable);
   if (!shown.length) {
     list.className = "ntlist";
     list.replaceChildren(el("div", { className: "card empty", textContent: all.length ? "Nothing matches." : "No notifications on the phone. New ones appear here as they arrive." }));
@@ -2895,16 +2898,19 @@ function renderNotifs() {
   } else {
     // By day: Today, Yesterday, Earlier.
     const day = (t) => { const d = new Date(t).toDateString(); return d === new Date().toDateString() ? "Today" : d === new Date(Date.now() - 86_400_000).toDateString() ? "Yesterday" : "Earlier"; };
-    const parts = [];
-    let last = "";
-    for (const n of shown) { const d = day(n.time); if (d !== last) { parts.push(el("h3", { className: "nt-day", textContent: d })); last = d; } parts.push(notifCard(n, false)); }
-    list.className = "ntlist";
-    list.replaceChildren(...parts);
+    // One card per day, its notifications as rows (newest first).
+    const days = new Map();
+    for (const n of shown) { const d = day(n.time); if (!days.has(d)) days.set(d, []); days.get(d).push(n); }
+    list.className = "ntdays";
+    list.replaceChildren(...[...days].map(([d, items]) => el("section", { className: "card ntg ntday" },
+      el("div", { className: "ntg-head" }, el("b", { textContent: d }), el("span", { className: "muted small", textContent: String(items.length) })),
+      el("div", { className: "ntg-list" }, ...items.map((n) => notifCard(n, false))))));
   }
 }
 $("ntSearch").addEventListener("input", renderNotifs);
 $("ntSearch").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("ntSearch").value) { e.stopPropagation(); $("ntSearch").value = ""; renderNotifs(); } });
 $("ntKind").addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (!b) return; ntView.kind = b.dataset.k; renderNotifs(); });
+tipFor($("ntClear"), "Clear all: dismiss every notification on the phone");
 armedClick($("ntClear"), async () => {
   const keys = [...notifs.items.values()].filter((n) => n.clearable).map((n) => n.key);
   if (!keys.length) return;

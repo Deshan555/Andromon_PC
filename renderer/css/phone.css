@@ -350,7 +350,7 @@ input.fb-input { border-radius: 999px; }
 .nbadge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--magenta); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
 nav button.active .nbadge { background: var(--nav-active); color: var(--nav-active-bg); }
 /* ---------- Notifications page: tools, app chips, groups (src/app.js › renderNotifs) ---------- */
-.nt-top { display: grid; gap: 12px; }
+.nt-top { display: grid; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
 .nt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .nt-search { flex: 1 1 240px; max-width: 420px; }
 #ntBar .fx-search-in, #ntBar .fx-search-in:focus { border: 0; padding: 0; background: none; box-shadow: none; outline: none; border-radius: 0; }
@@ -371,14 +371,32 @@ nav button.active .nbadge { background: var(--nav-active); color: var(--nav-acti
 .nt-chip.muted:not(.on) { color: var(--muted); }
 .nt-sum { margin-top: -2px; }
 .nt-sum:empty { display: none; }
-.ntgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: start; }
-.ntg { margin: 0; padding: 14px 14px 10px; }
+/* Grouped by app: the groups flow in columns (no gaps under short ones); inside, plain rows */
+.ntgroups { columns: 380px 3; column-gap: 16px; }
+.ntg { margin: 0 0 16px; padding: 14px 6px 6px; break-inside: avoid; display: block; }
 .ntg.muted .ntg-head b { color: var(--muted); }
 .ntg-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 10px; }
 .ntg-head img, .ntg-head .ph { width: 28px; height: 28px; border-radius: 9px; background: var(--chip); flex: none; }
 .ntg-head b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ntg-list { display: grid; gap: 8px; }
-.ntg-list .ncard { background: var(--panel-2); border-radius: 18px; padding: 10px 12px 12px; }
+.ntg-list { display: grid; gap: 0; }
+.ntg-list .ncard { background: none; border-radius: 16px; padding: 12px 12px 12px; position: relative; }
+.ntg-list .ncard + .ncard::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--chip); }
+.ntg-list .ncard:hover { background: var(--panel-2); }
+.ntg-list .ncard:hover::before, .ntg-list .ncard:hover + .ncard::before { opacity: 0; }
+.ntg-head { padding: 0 10px 6px !important; }
+.ntg-head .nib { opacity: 0; transition: opacity .12s; }
+.ntg:hover .ntg-head .nib, .ntg:focus-within .ntg-head .nib, .ntg-head .nib.on { opacity: 1; }
+.ntg-list .ncard .na { margin-top: 10px; }
+.ntg-list .ncard .na .btn:not(.primary) { background: none; box-shadow: inset 0 0 0 1px var(--border); }
+.ntdays { display: grid; gap: 16px; }
+.ntdays .ntg { margin: 0; }
+.ntday .ntg-head b { font-size: 15px; }
+.ntg-list .ncard .nh .an { font-size: 13px; }
+.nt-count:empty { display: none; }
+.nt-count { white-space: nowrap; }
+.nt-clear:disabled { opacity: .35; cursor: default; }
+.fx-ib.danger { color: var(--danger); }
+#ntBar .nt-clear svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nt-day { grid-column: 1 / -1; margin: 6px 4px -2px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .nt-day:first-child { margin-top: 0; }
 .ncard .nh .nib, .ntg-head .nib { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; flex: none; }
