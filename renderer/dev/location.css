@@ -42,3 +42,36 @@
 [data-dev="location"] .loc-chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
 [data-dev="location"] .loc-chip:hover { background: var(--ink); color: var(--on-ink); }
 [data-dev="location"] .chip.loc-on { background: var(--warn-soft); color: var(--warn-ink); font-weight: 500; }
+
+/* GeoJSON routes (src/dev/route.js): the player under the map… */
+[data-dev="location"] .loc-route { margin-bottom: 12px; padding: 12px 14px; border-radius: 18px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--border); }
+[data-dev="location"] .loc-route[hidden], [data-dev="location"] .loc-route [hidden] { display: none; }
+[data-dev="location"] .loc-rt-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+[data-dev="location"] .loc-rt-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13.5px; }
+[data-dev="location"] .loc-rt-sum { flex: 1; min-width: 120px; }
+[data-dev="location"] .loc-route .dd, [data-dev="location"] .loc-route input[type=number] { max-width: 100%; }
+[data-dev="location"] .loc-kmh { width: 90px; }
+[data-dev="location"] .loc-play { min-width: 112px; }
+[data-dev="location"] .loc-slider { flex: 1; min-width: 160px; }
+[data-dev="location"] .loc-progress { font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-dev="location"] .loc-rt-foot { display: flex; gap: 6px 18px; align-items: center; flex-wrap: wrap; justify-content: space-between; font-size: 13px; }
+[data-dev="location"] .loc-follow { display: inline-flex; align-items: center; cursor: pointer; }
+.dev-pane.loc-dropping .loc-mapwrap::after { content: "Drop the GeoJSON file to open it"; position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; border-radius: 20px; background: rgba(20, 20, 30, .6); color: #fff; font-weight: 500; box-shadow: inset 0 0 0 2px #fff; pointer-events: none; }
+
+/* …and on the map. The light casing keeps the route readable over any tiles. */
+.loc-casing { stroke: #fff; stroke-width: 8; stroke-opacity: .95; fill: none; }
+.loc-line { stroke: #5b4bd8; stroke-width: 4; stroke-opacity: 1; fill: none; }
+.loc-done { stroke: #6fa51b; stroke-width: 4; stroke-opacity: 1; fill: none; }
+.loc-other { stroke: #5b4bd8; stroke-width: 3; stroke-opacity: .4; stroke-dasharray: 6 6; fill: none; }
+.loc-area { stroke: #5b4bd8; stroke-width: 1.5; stroke-opacity: .6; fill: #5b4bd8; fill-opacity: .08; }
+.loc-hit { cursor: pointer; }
+/* A line or dot with a tooltip can take focus; without this a click leaves a box round the whole route. */
+path.loc-hit:focus, path.loc-place:focus { outline: none; }
+path.loc-place:focus-visible { stroke: #1b1c1d; stroke-width: 4; }
+.loc-end { stroke: #5b4bd8; stroke-width: 3; stroke-opacity: 1; fill: #fff; fill-opacity: 1; }
+.loc-place { stroke: #fff; stroke-width: 2; stroke-opacity: 1; fill: #5b4bd8; fill-opacity: 1; cursor: pointer; }
+.loc-runner { background: none; border: 0; pointer-events: none; }
+.loc-runner svg { width: 30px; height: 30px; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .4)); }
+.loc-runner circle { fill: #1b1c1d; stroke: #fff; stroke-width: 2; }
+.loc-runner path { fill: #fff; }
+.loc-runner.live circle { fill: #6fa51b; }

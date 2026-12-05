@@ -1,5 +1,6 @@
 // Developer tab › Fake location: pick a place on a map (or search for it, or type its coordinates)
 // and make the phone report that position. The map can also show where the phone says it is now.
+// A GeoJSON file can be opened and followed, moving the position along it (./route.js, ./geojson.js).
 //
 // The map is Leaflet with OpenStreetMap's tiles; search and "what is at this point" use OpenStreetMap's
 // Nominatim. Both are free services with rules this file keeps: the "© OpenStreetMap" credit stays on
@@ -12,6 +13,7 @@
 // Text from Nominatim and from the phone is untrusted: it goes in with textContent, never innerHTML.
 
 import * as L from "leaflet";
+import { routePlayer } from "./route.js";
 
 const PLACES = [
   ["London", 51.5072, -0.1276], ["New York", 40.7128, -74.006], ["San Francisco", 37.7749, -122.4194],
@@ -77,7 +79,8 @@ export function mount(root, ctx) {
   const mapNote = el("div", { className: "loc-mapnote", hidden: true, textContent: "The map couldn't load. Check this computer's internet connection; typing coordinates still works." });
   const mapBox = el("div", { className: "loc-map" });
 
-  let faking = null; // { lat, lng, acc, timer }
+  let faking = null; // { lat, lng, acc, timer } for the pin; { lat, lng, acc, route: true } while a route moves it
+  let takeover = 0; // goes up when something else decides where the phone is, so a slow start gives way
   let map = null, pin = null, phoneDot = null, phoneRing = null;
   let chosen = null; // { lat, lng } the pin
   const last = store.get("gps", null);
@@ -148,11 +151,40 @@ export function mount(root, ctx) {
     if (chosen) { map.setView([chosen.lat, chosen.lng], 13); setPin(chosen.lat, chosen.lng, { lookup: false }); }
     else map.setView([20, 10], 2);
     map.on("click", (e) => { const p = e.latlng.wrap(); setPin(p.lat, p.lng); });
+    route.attach(map);
   }
   new ResizeObserver(() => {
     if (!mapBox.clientWidth) return;
     if (!map) makeMap(); else map.invalidateSize();
   }).observe(mapBox);
+
+  // ---------- routes from a GeoJSON file (./route.js): this is how they reach the phone ----------
+  const route = routePlayer(ctx, {
+    mapBox, dropTarget: root,
+    toPin: (la, ln, name) => setPin(la, ln, { name, lookup: false }), // nothing from the file is looked up online
+    phone: {
+      async begin() {
+        const mine = ++takeover;
+        await prepare();
+        if (mine !== takeover) return;
+        clearInterval(faking?.timer);
+        faking = { route: true, lat: null, lng: null, acc: accuracy() };
+        store.set("gpsOn", true);
+        clearPhone();
+        renderGps();
+      },
+      async move(la, ln) {
+        const mine = faking;
+        if (!mine?.route || !ctx.getAdb()) return;
+        mine.acc = accuracy();
+        await sendFix(quietSh, fmt(la), fmt(ln), mine.acc);
+        mine.lat = la; mine.lng = ln;
+        if (faking === mine) renderGps();
+      },
+      hold: holdWhereRouteLeft,
+      failed(e) { showError(e); stopFaking(true); },
+    },
+  });
 
   // ---------- search ----------
   const q = el("input", { type: "search", className: "loc-q", placeholder: "Search for a place or an address", spellcheck: false, autocomplete: "off", ariaLabel: "Search for a place" });
@@ -230,30 +262,56 @@ export function mount(root, ctx) {
   function clearPhone() { phoneRing?.remove(); phoneDot?.remove(); phoneRing = phoneDot = null; phoneLabel.hidden = true; }
 
   // ---------- faking ----------
-  async function setLocation() {
-    const la = Number(lat.value.trim()), ln = Number(lng.value.trim()), ac = Math.max(1, Math.min(5000, Number(acc.value) || 5));
-    if (lat.value.trim() === "" || lng.value.trim() === "" || !valid(la, ln))
-      throw new Error("Click a place on the map, or enter a latitude between -90 and 90 and a longitude between -180 and 180.");
-    if (!chosen || chosen.lat !== la || chosen.lng !== ln) setPin(la, ln, { pan: true });
-    const sdk = Number((await sh("getprop ro.build.version.sdk")).trim());
-    if (sdk && sdk < 31) throw new Error("Faking the location from the computer needs Android 12 or later.");
-    if (!faking) {
+  const accuracy = () => Math.max(1, Math.min(5000, Number(acc.value) || 5));
+  // Routes send a position every second: past sh(), so the busy spinner doesn't blink all the while.
+  const quietSh = (cmd) => ctx.getAdb().subprocess.noneProtocol.spawnWaitText(cmd);
+  async function sendFix(run, la, ln, ac) {
+    const out = await run(PROVIDERS.map((p) => `cmd location providers set-test-provider-location ${p} --location ${la},${ln} --accuracy ${ac} 2>&1`).join("; "));
+    if (/Exception|error/i.test(out)) throw new Error(out.trim().split("\n")[0]);
+  }
+  // Allows mock locations for the shell and adds the test providers, unless faking already.
+  let preparing = Promise.resolve();
+  function prepare() {
+    const ready = (async () => {
+      if (!ctx.getAdb()) throw new Error("Connect a phone first.");
+      const sdk = Number((await sh("getprop ro.build.version.sdk")).trim());
+      if (sdk && sdk < 31) throw new Error("Faking the location from the computer needs Android 12 or later.");
+      if (faking) return;
       const out = await sh(["appops set 2000 android:mock_location allow",
         ...PROVIDERS.map((p) => `cmd location providers add-test-provider ${p} 2>&1; cmd location providers set-test-provider-enabled ${p} true 2>&1`)].join("; "));
       if (/SecurityException|not allowed/i.test(out)) throw new Error("The phone didn't allow a fake location: " + out.trim().split("\n")[0]);
-    }
-    const sendFix = () => sh(PROVIDERS.map((p) => `cmd location providers set-test-provider-location ${p} --location ${la},${ln} --accuracy ${ac} 2>&1`).join("; "));
-    const out = await sendFix();
-    if (/Exception|error/i.test(out)) throw new Error(out.trim().split("\n")[0]);
+    })();
+    preparing = ready.catch(() => {});
+    return ready;
+  }
+  // Keeps the phone at one spot. Apps ignore fixes that get old, so it is sent again every few seconds.
+  function holdAt(la, ln, ac) {
     clearInterval(faking?.timer);
-    // Apps ignore fixes that get old, so the same position is sent again every few seconds.
-    faking = { lat: la, lng: ln, acc: ac, timer: setInterval(() => { if (ctx.getAdb()) sendFix().catch(() => {}); }, 4000) };
+    faking = { lat: la, lng: ln, acc: ac, timer: setInterval(() => { if (ctx.getAdb()) sendFix(sh, la, ln, ac).catch(() => {}); }, 4000) };
+    renderGps();
+  }
+  // After a route: the phone stays at the last spot it was sent.
+  function holdWhereRouteLeft() { if (faking?.route && faking.lat != null) holdAt(faking.lat, faking.lng, faking.acc); }
+  async function setLocation() {
+    const la = Number(lat.value.trim()), ln = Number(lng.value.trim()), ac = accuracy();
+    if (lat.value.trim() === "" || lng.value.trim() === "" || !valid(la, ln))
+      throw new Error("Click a place on the map, or enter a latitude between -90 and 90 and a longitude between -180 and 180.");
+    if (!chosen || chosen.lat !== la || chosen.lng !== ln) setPin(la, ln, { pan: true });
+    takeover++;
+    route.release(); // the pin takes over from a route
+    holdWhereRouteLeft(); // so the phone isn't left unfed if the pin can't be set
+    await prepare();
+    await sendFix(sh, la, ln, ac);
+    holdAt(la, ln, ac);
     store.set("gps", { lat: la, lng: ln, acc: ac }); store.set("gpsOn", true);
     clearPhone(); // what it showed is no longer where the phone says it is
     renderGps();
   }
   async function stopFaking(quiet) {
+    takeover++;
+    route.release();
     clearInterval(faking?.timer); faking = null; store.set("gpsOn", false);
+    await preparing; // a start still under way must not add the providers back afterwards
     if (ctx.getAdb()) await sh([...PROVIDERS.map((p) => `cmd location providers remove-test-provider ${p} 2>/dev/null`),
       "appops set 2000 android:mock_location default"].join("; ")).catch(() => {});
     clearPhone();
@@ -261,11 +319,12 @@ export function mount(root, ctx) {
     if (!quiet) toast("The phone uses its real location again");
   }
   function renderGps() {
-    const first = gpsState.firstChild, text = faking ? `Faking ${faking.lat.toFixed(5)}, ${faking.lng.toFixed(5)}` : "Real location";
+    const where = faking?.lat != null ? ` ${faking.lat.toFixed(5)}, ${faking.lng.toFixed(5)}` : "";
+    const first = gpsState.firstChild, text = !faking ? "Real location" : faking.route ? `Following the route${where}` : `Faking${where}`;
     if (!first || first.textContent !== text) gpsState.replaceChildren(el("span", { className: faking ? "chip loc-on" : "chip" }, text));
     stopBtn.disabled = !faking;
     // The pin is filled while the phone is at that very spot.
-    pin?.getElement()?.classList.toggle("live", !!faking && !!chosen && faking.lat === chosen.lat && faking.lng === chosen.lng);
+    pin?.getElement()?.classList.toggle("live", !!faking && !faking.route && !!chosen && faking.lat === chosen.lat && faking.lng === chosen.lng);
   }
   setBtn.onclick = async () => {
     ctx.busy(setBtn, true, "Setting…");
@@ -284,20 +343,22 @@ export function mount(root, ctx) {
   renderGps();
 
   root.append(ctx.card("Fake location", gpsState,
-    el("div", { className: "loc-top" }, form, phoneBtn),
+    el("div", { className: "loc-top" }, form, route.openButton, route.input, phoneBtn),
     el("div", { className: "loc-mapwrap" }, mapBox, mapNote),
+    route.panel,
     el("div", { className: "loc-under" }, el("span", { className: "dev-lbl", textContent: "Pin" }), pinLabel),
     phoneLabel,
     el("div", { className: "dev-row" }, lat, lng, el("span", { className: "dev-lbl", textContent: "± m" }), acc, setBtn, stopBtn),
     placeRow,
     el("p", { className: "dev-note", textContent: "Click the map, drag the pin, search, or type coordinates, then click “Set location”. Every app on the phone sees that position (GPS, network and fused location) until you click “Stop faking” or Disconnect. Needs Android 12 or later and Location turned on." }),
+    el("p", { className: "dev-note", textContent: "To move the phone, open a GeoJSON file (or drop it on this page) and press Play. It follows the file's lines, area outlines or points in straight steps, one position a second. Apps get positions only: Android's shell can't set a speed or a heading." }),
     el("p", { className: "dev-note", textContent: "The map and the search come from OpenStreetMap: what you search for and the part of the map you look at are sent to openstreetmap.org." })));
 
   return {
     // Leave the phone as it was: Disconnect stops faking first. If the cable was pulled instead,
     // the test providers are removed the next time a phone connects.
     beforeDisconnect: () => (faking ? stopFaking(true) : null),
-    disconnected: () => { clearInterval(faking?.timer); faking = null; clearPhone(); renderGps(); },
+    disconnected: () => { takeover++; route.release(); clearInterval(faking?.timer); faking = null; clearPhone(); renderGps(); },
     connected: () => { if (store.get("gpsOn", false)) stopFaking(true); },
   };
 }

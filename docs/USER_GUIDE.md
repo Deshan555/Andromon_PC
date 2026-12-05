@@ -363,8 +363,10 @@ Record a test by using an app on the live phone picture (tap, long-press, swipe,
 | **Performance** | Live CPU, memory and frame graphs. |
 | **Network** | Port forwarding and a proxy setting. |
 | **Input** | Type text on the phone and press its keys. |
-| **Fake location** | Pick a place on a map (or search for it) and make the phone report that position; show where the phone is now. The map and search come from OpenStreetMap, so they need internet. |
+| **Fake location** | Pick a place on a map (or search for it) and make the phone report that position; move the phone along a route from a GeoJSON file; show where the phone is now. The map and search come from OpenStreetMap, so they need internet. |
 | **Phones** | Use several phones at once. |
+
+**Following a GeoJSON route** (Developer › Fake location): click **Open GeoJSON…** or drop the file on the page, then pick the route, the speed and what happens at the end, and press **Play**. Pause, drag the slider, use the previous and next buttons or click the line to move about. If the file recorded times, **As recorded in the file** replays them. The phone moves in straight lines between the file's points until you click **Stop faking**.
 
 ### Shell
 
