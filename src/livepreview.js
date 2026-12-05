@@ -1,16 +1,18 @@
 // Andromon — the phone's screen, live, in the drawing of the phone on the Overview.
-// A small, silent scrcpy session of its own (its own scid, so Screen mirror and the floating mirrors
-// never collide with it): low resolution, low frame rate, view only. It runs only while the Overview
+// A small, silent scrcpy session of its own (its own scid and its own server file on the phone, so
+// Screen mirror and the floating mirrors never collide with it): low resolution, low frame rate, view only. It runs only while the Overview
 // is on screen and the window isn't hidden, and doesn't keep the phone awake. Click it to open
 // Screen mirror. Until the first picture arrives, or if the phone can't stream, the drawn lock
 // screen behind it stays.
 
 import { AdbScrcpyClient, AdbScrcpyOptions3_3_3 } from "@yume-chan/adb-scrcpy";
-import { DefaultServerPath } from "@yume-chan/scrcpy";
 import { WebCodecsVideoDecoder, WebGLVideoFrameRenderer, BitmapVideoFrameRenderer } from "@yume-chan/scrcpy-decoder-webcodecs";
 
 const SCRCPY_VERSION = "3.3.3"; // the version of renderer/scrcpy-server.jar (as in mirror.js)
 const SCID = "0a7d0e01"; // this session's id on the phone (8 hex digits, below 0x80000000)
+// scrcpy's server deletes its own file as it starts, so a file shared with Screen mirror can vanish
+// while the other session is starting ("could not find class com.genymobile.scrcpy.Server").
+const SERVER_PATH = "/data/local/tmp/andromon-preview-server.jar";
 
 /**
  * The live preview. `host` is the phone's screen element: the canvas goes in it, and it gets the
@@ -31,9 +33,9 @@ export function createLivePreview() {
     try {
       const res = await fetch("scrcpy-server.jar");
       if (!res.ok) return;
-      await AdbScrcpyClient.pushServer(adb, (await res.blob()).stream(), DefaultServerPath);
+      await AdbScrcpyClient.pushServer(adb, (await res.blob()).stream(), SERVER_PATH);
       if (mine !== token) return;
-      const client = await AdbScrcpyClient.start(adb, DefaultServerPath, new AdbScrcpyOptions3_3_3({
+      const client = await AdbScrcpyClient.start(adb, SERVER_PATH, new AdbScrcpyOptions3_3_3({
         scid: SCID, maxSize: 560, videoBitRate: 1_000_000, maxFps: 15, videoCodec: "h264",
         audio: false, control: false, stayAwake: false, logLevel: "warn",
       }, { version: SCRCPY_VERSION }));

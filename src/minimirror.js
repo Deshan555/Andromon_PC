@@ -5,11 +5,13 @@
 // with the Screen mirror page. The window can be dragged by its title and resized from its corner.
 
 import { AdbScrcpyClient, AdbScrcpyOptions3_3_3 } from "@yume-chan/adb-scrcpy";
-import { DefaultServerPath, ScrcpyPointerId, AndroidMotionEventAction, AndroidKeyCode, AndroidKeyEventAction } from "@yume-chan/scrcpy";
+import { ScrcpyPointerId, AndroidMotionEventAction, AndroidKeyCode, AndroidKeyEventAction } from "@yume-chan/scrcpy";
 import { WebCodecsVideoDecoder, WebGLVideoFrameRenderer, BitmapVideoFrameRenderer } from "@yume-chan/scrcpy-decoder-webcodecs";
 import { icon } from "./fileicons.js";
 
 const SCRCPY_VERSION = "3.3.3"; // the version of renderer/scrcpy-server.jar (as in app.js)
+// Its own server file on the phone: scrcpy's server deletes its file as it starts (see livepreview.js).
+const SERVER_PATH = "/data/local/tmp/andromon-float-server.jar";
 
 const open = new Map(); // Adb -> window
 let stack = 0;
@@ -20,8 +22,8 @@ export async function openMiniMirror(adb, { el, toast, name }) {
   if (!WebCodecsVideoDecoder.isSupported) throw new Error("This computer's browser engine can't decode video (WebCodecs missing).");
   const res = await fetch("scrcpy-server.jar");
   if (!res.ok) throw new Error("scrcpy-server.jar is missing from this build of Andromon.");
-  await AdbScrcpyClient.pushServer(adb, (await res.blob()).stream(), DefaultServerPath);
-  const client = await AdbScrcpyClient.start(adb, DefaultServerPath, new AdbScrcpyOptions3_3_3({
+  await AdbScrcpyClient.pushServer(adb, (await res.blob()).stream(), SERVER_PATH);
+  const client = await AdbScrcpyClient.start(adb, SERVER_PATH, new AdbScrcpyOptions3_3_3({
     maxSize: 1280, videoBitRate: 4_000_000, maxFps: 30, videoCodec: "h264", audio: false, control: true, stayAwake: true, logLevel: "info",
   }, { version: SCRCPY_VERSION }));
   client.output.pipeTo(new WritableStream({ write() {} })).catch(() => {}); // must be read, or the connection stalls
